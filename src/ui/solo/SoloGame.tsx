@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { countryName } from "../../shared/countries";
-import type { Settings } from "../../shared/rules";
+import { countriesWith, type Settings } from "../../shared/rules";
 import { ConfirmDialog } from "../Dialog";
 import { GameScreen } from "../game/GameScreen";
 import { useLeaveGuard } from "../router";
 import { loadBest } from "../storage";
-import { currentCountry, currentTurn, soloReducer, startSolo, summarize } from "./solo";
+import { currentQuestion, currentTurn, soloReducer, startSolo, summarize } from "./solo";
 import { SoloResult } from "./SoloResult";
 
 export const AUTO_NEXT_MS = 2000;
@@ -26,8 +26,14 @@ export function SoloGame({ settings, onPlayAgain, onSettings }: Props) {
   const guess = useCallback((value: string) => dispatch({ type: "guess", value }), []);
   const next = useCallback(() => dispatch({ type: "next" }), []);
   const turn = currentTurn(state);
-  const answer = currentCountry(state);
+  const question = currentQuestion(state);
   const { mode, continents } = settings;
+  const letters = mode === "letters";
+  const answers = useMemo(
+    () => (letters ? countriesWith(question, continents).map((c) => c.id) : []),
+    [letters, question, continents],
+  );
+  const ended = phase === "answer";
 
   const autoNext = phase === "answer" && turn.correct && !leaving;
   useEffect(() => {
@@ -60,10 +66,11 @@ export function SoloGame({ settings, onPlayAgain, onSettings }: Props) {
   return (
     <GameScreen
       mode={mode} continents={continents} roundKey={turns.length} roundLabel={`Round ${turns.length}/${state.deck.length}`}
-      promptName={mode === "find" ? countryName(answer) : undefined} promptId={mode === "name" ? answer : undefined}
-      turn={turn} answerId={phase === "answer" ? answer : undefined} score={summary.score} feedback={state.feedback}
+      promptName={mode === "find" ? countryName(question) : undefined} promptId={mode === "name" ? question : undefined}
+      list={letters ? { letter: question, total: answers.length, answers: ended ? answers : undefined } : undefined}
+      turn={turn} answerId={ended && !letters ? question : undefined} score={summary.score} feedback={state.feedback}
       onPick={guess} onGuessName={guess} onSkip={() => dispatch({ type: "skip" })} onLeave={() => setLeaving(true)}
-      action={phase === "answer" ? { label: last ? "Results" : "Next", onClick: next } : undefined}
+      action={ended ? { label: last ? "Results" : "Next", onClick: next } : undefined}
     >
       {leaving && (
         <ConfirmDialog

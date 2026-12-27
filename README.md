@@ -4,6 +4,7 @@ A country guessing game to play alone or with 2 to 8 friends in an online room.
 
 - **Find it:** read a country's name, click it on the map.
 - **Name it:** see a highlighted country, type its name.
+- **List it:** get a letter, type every country that starts with it. One point each.
 
 ## Develop
 

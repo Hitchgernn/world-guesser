@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { COUNTRIES, type Country } from "../../shared/countries";
 import type { RoundView } from "../../shared/protocol";
-import { REVEAL_MS, ROUND_MS } from "../../shared/rules";
+import { LETTERS_REVEAL_MS, roundMs } from "../../shared/rules";
 import { ConfirmDialog } from "../Dialog";
 import { Countdown, useSecondsLeft } from "../game/Countdown";
 import type { Feedback } from "../game/feedback";
@@ -11,7 +11,7 @@ import { PlayerChips } from "./PlayerChips";
 import { joinNames, me, ReconnectingBanner, type RoomScreenProps } from "./shared";
 
 function NextIn({ endsAt, now }: { endsAt: number; now: () => number }) {
-  return <>Next in {Math.min(REVEAL_MS / 1000, useSecondsLeft(endsAt, now))}</>;
+  return <>Next in {Math.min(LETTERS_REVEAL_MS / 1000, useSecondsLeft(endsAt, now))}</>;
 }
 
 interface Props extends RoomScreenProps {
@@ -39,13 +39,14 @@ export function OnlineGame({ client, view, offline, round, feedback, onLeave }: 
       mode={prompt.mode} continents={settings.continents} roundKey={number}
       roundLabel={round.suddenDeath ? `Tiebreak ${number - round.total}` : `Round ${number}/${round.total}`}
       promptName={promptName} promptId={prompt.mode === "name" ? prompt.countryId : undefined}
-      turn={myTurn} answerId={reveal?.countryId} foundId={found?.id} score={me(view)?.score ?? 0} feedback={feedback}
+      list={prompt.mode === "letters" ? { ...prompt, answers: reveal?.answers } : undefined}
+      turn={myTurn} answerId={reveal?.countryId ?? undefined} foundId={found?.id} score={me(view)?.score ?? 0} feedback={feedback}
       canGuess={!offline} onPick={guess} onGuessName={guess} onSkip={() => client.send({ type: "skip", round: number })}
       onLeave={() => setLeaving(true)}
       waitingText={
         reveal ? <NextIn endsAt={reveal.endsAt} now={client.serverNow} /> : myTurn ? "Waiting for others" : "Watching"
       }
-      timer={reveal ? undefined : <Countdown endsAt={round.endsAt} now={client.serverNow} max={ROUND_MS / 1000} />}
+      timer={reveal ? undefined : <Countdown endsAt={round.endsAt} now={client.serverNow} max={roundMs(prompt.mode, round.suddenDeath) / 1000} />}
       extra={
         <div className="under-hud">
           {round.suddenDeath && (

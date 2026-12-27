@@ -6,6 +6,8 @@ interface Props {
   /** Changes with every round: empties the input and focuses it again. */
   roundKey: number;
   active: boolean;
+  label: string;
+  placeholder: string;
   feedback: Feedback | null;
   /** Shown instead of the typed text once the answer is known. */
   answer?: string;
@@ -20,7 +22,7 @@ interface Props {
  * The input stays focused between rounds and only ignores typing, because blurring or
  * disabling it would close and reopen the on-screen keyboard every round.
  */
-export function NameInput({ roundKey, active, feedback, answer, idleText, onGuess, onEnterWhenDone }: Props) {
+export function NameInput({ roundKey, active, label, placeholder, feedback, answer, idleText, onGuess, onEnterWhenDone }: Props) {
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
@@ -43,8 +45,8 @@ export function NameInput({ roundKey, active, feedback, answer, idleText, onGues
   return (
     <form className="name-form" onSubmit={submit} autoComplete="off">
       <input
-        ref={input} type="text" name="guess" className={`name-input ${!active && (answer?.length ?? 0) > 20 ? "is-long" : ""}`} aria-label="Name of the highlighted country"
-        placeholder={active ? "Type its name" : idleText} value={active ? text : (answer ?? "")} maxLength={60}
+        ref={input} type="text" name="guess" className={`name-input ${!active && (answer?.length ?? 0) > 20 ? "is-long" : ""}`} aria-label={label}
+        placeholder={active ? placeholder : idleText} value={active ? text : (answer ?? "")} maxLength={60}
         autoFocus autoComplete="off" autoCorrect="off" autoCapitalize="words" spellCheck={false} enterKeyHint="go"
         data-1p-ignore data-lpignore="true" aria-readonly={!active}
         aria-invalid={active && feedback?.result === "unknown"}

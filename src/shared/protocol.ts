@@ -74,8 +74,14 @@ export interface RoundView {
   /** Rounds in the normal game. */
   total: number;
   suddenDeath: boolean;
-  /** Find mode gives the name to look for; name mode gives the shape to highlight. */
-  prompt: { mode: "find"; name: string } | { mode: "name"; countryId: string };
+  /**
+   * Find mode gives the name to look for; name mode gives the shape to highlight; letters mode
+   * gives the letter and how many countries there are to find.
+   */
+  prompt:
+    | { mode: "find"; name: string }
+    | { mode: "name"; countryId: string }
+    | { mode: "letters"; letter: string; total: number };
   /** Server time in ms when the round ends. */
   endsAt: number;
 }
@@ -86,10 +92,15 @@ export interface MyTurnView {
   done: boolean;
   correct: boolean;
   points: number;
+  /** Letters mode: the countries found so far. */
+  found?: string[];
 }
 
 export interface RevealView {
-  countryId: string;
+  /** Null in the letters mode, which has several answers. */
+  countryId: string | null;
+  /** All answers: one country, or every country with the letter. */
+  answers: string[];
   /** Server time in ms when the next round starts. */
   endsAt: number;
   results: { playerId: string; points: number; correct: boolean; wrong: string[] }[];

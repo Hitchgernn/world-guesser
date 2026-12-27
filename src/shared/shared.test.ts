@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CONTINENTS, COUNTRIES, countriesIn, findCountryByName, normalizeName } from "./countries";
 import {
-  applyGuess, buildDeck, DEFAULT_SETTINGS, endTurn, leaders, newTurn, parseSettings, rankPlayers, type Settings,
+  applyGuess, buildDeck, countriesWith, questionsFor, withMode, DEFAULT_SETTINGS, endTurn, leaders, newTurn, parseSettings, rankPlayers, type Settings,
 } from "./rules";
 
 const find: Settings = { mode: "find", continents: ["Europe"], rounds: 10 };
@@ -71,5 +71,52 @@ describe("rules", () => {
     expect(parseSettings(DEFAULT_SETTINGS)).toEqual(DEFAULT_SETTINGS);
     for (const bad of [null, {}, { ...find, continents: [] }, { ...find, rounds: 5 }, { ...find, mode: "x" }])
       expect(parseSettings(bad)).toBeNull();
+  });
+});
+
+describe("letters mode", () => {
+  const list: Settings = { mode: "letters", continents: ["Asia"], rounds: 5 };
+  const guess = (turn: ReturnType<typeof newTurn>, text: string, letter = "T") => applyGuess(turn, letter, text, list);
+
+  it("gives a point per country and ends when all are found", () => {
+    const names = ["Turkmenistan", "tajikistan", "Thailand", "Taiwan", "East Timor", "Turkey"];
+    expect(countriesWith("T", ["Asia"])).toHaveLength(names.length);
+    let turn = newTurn();
+    names.forEach((name, i) => {
+      expect(turn.done).toBe(false);
+      const out = guess(turn, name);
+      expect(out.result, name).toBe("correct");
+      expect(out.turn.points).toBe(i + 1);
+      turn = out.turn;
+    });
+    expect(turn).toMatchObject({ done: true, correct: true, points: 6 });
+  });
+  it("does not count repeats, other letters, other continents, or typos", () => {
+    const { turn } = guess(newTurn(), "Thailand");
+    for (const [text, result] of [
+      ["thailand", "repeat"], ["Japan", "other-letter"], ["Tunisia", "other-continent"], ["Tailand", "unknown"], ["", "unknown"],
+    ] as const) expect(guess(turn, text), text).toEqual({ turn, result });
+  });
+  it("accepts both Congos and Ivory Coast under C, but not official names under R", () => {
+    const africa: Settings = { ...list, continents: ["Africa"] };
+    for (const text of ["Congo", "DR Congo", "Ivory Coast", "Cote d'Ivoire"])
+      expect(applyGuess(newTurn(), "C", text, africa).result, text).toBe("correct");
+    expect(applyGuess(newTurn(), "R", "Republic of Kenya", africa).result).toBe("other-letter");
+  });
+  it("asks each letter once, always with a country, for any single continent", () => {
+    for (const c of CONTINENTS) {
+      const deck = buildDeck({ mode: "letters", continents: [c], rounds: "all" });
+      expect(deck.length, c).toBeGreaterThanOrEqual(3);
+      expect(new Set(deck).size).toBe(deck.length);
+      for (const letter of deck) expect(countriesWith(letter, [c]).length, c + letter).toBeGreaterThanOrEqual(2);
+    }
+    expect(questionsFor({ mode: "letters", continents: [...CONTINENTS] })).not.toContain("X");
+  });
+  it("only allows its own numbers of rounds", () => {
+    expect(parseSettings(list)).toEqual(list);
+    expect(parseSettings({ ...list, rounds: 25 })).toBeNull();
+    expect(withMode({ ...find, rounds: 25 }, "letters").rounds).toBe(5);
+    expect(withMode({ ...list, rounds: 3 }, "find").rounds).toBe(10);
+    expect(withMode({ ...find, rounds: "all" }, "letters").rounds).toBe("all");
   });
 });

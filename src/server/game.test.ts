@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { COUNTRIES, countriesIn, countryName } from "../shared/countries";
-import { MAX_SUDDEN_DEATH_ROUNDS, REVEAL_MS, ROUND_MS, type Settings } from "../shared/rules";
+import { countriesWith, LETTERS_REVEAL_MS, LETTERS_ROUND_MS, MAX_SUDDEN_DEATH_ROUNDS, REVEAL_MS, ROUND_MS, type Settings } from "../shared/rules";
 import {
   cleanName,
   createRoom,
@@ -539,5 +539,50 @@ describe("an empty room", () => {
   it("is abandoned when nobody ever joined", () => {
     const fresh = createRoom("ABCD", now);
     expect(nextDeadline(fresh)).toBe(now + EMPTY_ROOM_MS);
+  });
+});
+
+describe("letters mode", () => {
+  const names = () => countriesWith(state.round!.answerId, state.settings.continents).map((c) => c.name);
+  beforeEach(() => {
+    joinAll("a", "b", "c");
+    configure("a", { mode: "letters", continents: ["Asia", "Africa"], rounds: 3 });
+    start();
+  });
+
+  it("gives more points to who finds more, and keeps lists secret until the reveal", () => {
+    expect(state.round!.endsAt).toBe(now + LETTERS_ROUND_MS);
+    const [first, second] = names() as [string, string];
+    guess("a", first);
+    guess("a", second);
+    guess("b", first);
+    expect(view("a")).toMatchObject({ myTurn: { points: 2 }, reveal: null, round: { prompt: { mode: "letters", total: names().length } } });
+    expect(view("b").myTurn!.found).toHaveLength(1);
+    expect(view("c").players.map((p) => p.score)).toEqual([0, 0, 0]);
+    expect(JSON.stringify(view("c"))).not.toMatch(/found|"[A-Z]{3}"/);
+    wait(LETTERS_ROUND_MS);
+    const { reveal } = view("c");
+    expect(reveal).toMatchObject({ countryId: null, endsAt: now + LETTERS_REVEAL_MS });
+    expect(reveal!.answers).toHaveLength(names().length);
+    expect(view("c").players.map((p) => p.score)).toEqual([2, 1, 0]);
+  });
+
+  it("ends early when everybody is done, and settles a tie with a short round on a new letter", () => {
+    const asked = new Set<string>();
+    for (let i = 1; i <= 3; i++) {
+      asked.add(state.round!.answerId);
+      for (const name of names()) for (const id of ["a", "b"]) guess(id, name);
+      expect(state.phase).toBe("playing");
+      skip("c");
+      expect(state.phase).toBe("reveal");
+      wait(LETTERS_REVEAL_MS);
+    }
+    expect(state.suddenDeath?.contenders).toEqual(["a", "b"]);
+    expect(asked).not.toContain(state.round!.answerId);
+    expect(state.round!.endsAt).toBe(now + ROUND_MS);
+    guess("b", names()[0]!);
+    wait(ROUND_MS);
+    wait(LETTERS_REVEAL_MS);
+    expect(state).toMatchObject({ phase: "finished", champions: ["b"] });
   });
 });

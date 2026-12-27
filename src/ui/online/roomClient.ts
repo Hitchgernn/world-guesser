@@ -150,14 +150,15 @@ export class RoomClient {
     // The result comes before the state that counts it.
     const wrong = before.myTurn?.wrong ?? [];
     const counted = message.result === "wrong" && !(message.guessId && wrong.includes(message.guessId)) ? 1 : 0;
+    const inLetters = before.round.prompt.mode === "letters";
     const triesLeft = Math.max(0, MAX_TRIES - wrong.length - counted);
     this.set({
       feedback: {
         seq: ++this.seq,
         result: message.result,
-        countryId: message.result === "wrong" ? message.guessId : undefined,
+        countryId: message.guessId,
         triesLeft,
-        points: message.result === "correct" ? triesLeft : 0,
+        points: message.result !== "correct" ? 0 : inLetters ? (before.myTurn?.found?.length ?? 0) + 1 : triesLeft,
       },
     });
   }

@@ -22,6 +22,13 @@ export function countriesIn(continents: readonly Continent[]): Country[] {
   return COUNTRIES.filter((c) => continents.includes(c.continent));
 }
 
+/** Countries people also look for under another letter than the one of their name here. */
+const LETTERS: Record<string, string[]> = { CIV: ["C", "I"], COD: ["C", "D"], COG: ["C"] };
+
+/** The capital letters this country counts for in the letters mode. */
+export const lettersOf = (country: Country): string[] =>
+  LETTERS[country.id] ?? [normalizeName(country.name).charAt(0).toUpperCase()];
+
 /** Lowercase, without accents or punctuation, so "Côte d'Ivoire" equals "cote divoire". */
 export function normalizeName(text: string): string {
   return text

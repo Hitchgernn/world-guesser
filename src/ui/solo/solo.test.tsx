@@ -4,7 +4,7 @@ import { countryName, countriesIn, COUNTRIES } from "../../shared/countries";
 import type { Settings } from "../../shared/rules";
 import { loadBest, saveBest, saveSoloSettings } from "../storage";
 import { map, openApp, pick, roundLabel, setUpBrowser } from "../testing.test-support";
-import { currentCountry, currentTurn, soloReducer, startSolo, summarize, type SoloState } from "./solo";
+import { currentQuestion, currentTurn, soloReducer, startSolo, summarize, type SoloState } from "./solo";
 
 vi.mock("../../map/WorldMap", async () => ({ default: (await import("../testing.test-support")).FakeMap }));
 setUpBrowser();
@@ -24,13 +24,13 @@ describe("soloReducer", () => {
   it("counts tries, points, and missed countries", () => {
     let state = startSolo(south);
     expect(state.deck).toHaveLength(10);
-    const [a, b] = others(currentCountry(state));
+    const [a, b] = others(currentQuestion(state));
     state = guess(guess(state, a!), a!);
     expect(state.feedback).toMatchObject({ result: "repeat", triesLeft: 2 });
-    state = guess(guess(state, b!), currentCountry(state));
+    state = guess(guess(state, b!), currentQuestion(state));
     expect(state).toMatchObject({ phase: "answer", feedback: { result: "correct", points: 1 } });
     state = soloReducer(state, { type: "next" });
-    const skipped = currentCountry(state);
+    const skipped = currentQuestion(state);
     state = soloReducer(state, { type: "skip" });
     expect(currentTurn(state)).toMatchObject({ done: true, points: 0 });
     expect(summarize(state)).toEqual({ score: 1, max: 30, firstTry: 0, missed: [skipped] });
@@ -40,7 +40,7 @@ describe("soloReducer", () => {
     let state = startSolo(south);
     expect(soloReducer(state, { type: "next" })).toBe(state);
     for (let i = 0; i < 10; i++) {
-      state = guess(state, currentCountry(state));
+      state = guess(state, currentQuestion(state));
       expect(guess(state, "BRA")).toBe(state);
       state = soloReducer(state, { type: "next" });
     }
@@ -146,6 +146,24 @@ describe("solo game", () => {
     fireEvent.submit(input);
     expect(roundLabel()).toBe("Round 2/10");
     expect(input.value).toBe("");
+  });
+
+  it("list mode: finds countries, then shows the missed ones", async () => {
+    start({ mode: "letters", continents: ["South America"], rounds: 3 });
+    const letter = screen.getByTestId("letter").textContent!;
+    const [first, ...rest] = COUNTRIES.filter((c) => c.continent === "South America" && c.name.startsWith(letter));
+    type("Germany");
+    expect(screen.getByText("Germany starts with G")).toBeTruthy();
+    type(first!.name);
+    expect(screen.getByText(`${first!.name}! 1 found`)).toBeTruthy();
+    expect(map.props).toMatchObject({ marks: { [first!.id]: "correct" }, showNames: false, onPick: undefined });
+    expect(screen.queryByText(rest[0]!.name)).toBeNull();
+    await new Promise((done) => setTimeout(done, 450));
+    fireEvent.click(button("Done"));
+    expect(screen.getByText(rest[0]!.name)).toBeTruthy();
+    expect(map.props.marks![rest[0]!.id]).toBe("missed");
+    fireEvent.click(button("Next"));
+    expect(roundLabel()).toBe("Round 2/3");
   });
 
   it("does not skip the next country on a double click on Next", () => {

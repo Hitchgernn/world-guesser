@@ -1,7 +1,7 @@
-import { countryName } from "../../shared/countries";
+import { countryName, findCountryByName } from "../../shared/countries";
 import type { ClientMessage, ErrorCode, PlayerView, RevealView, RoomView, ServerMessage } from "../../shared/protocol";
 import {
-  applyGuess, buildDeck, DEFAULT_SETTINGS, endTurn, leaders, newTurn, REVEAL_MS, ROUND_MS, type Settings, type Turn,
+  applyGuess, buildDeck, countriesWith, DEFAULT_SETTINGS, endTurn, leaders, newTurn, REVEAL_MS, ROUND_MS, type Settings, type Turn,
 } from "../../shared/rules";
 
 /*
@@ -68,6 +68,10 @@ export class FakeRoom {
   private get total() {
     return this.options.rounds ?? this.deck.length;
   }
+  private get answers() {
+    const { mode, continents } = this.settings;
+    return mode === "letters" ? countriesWith(this.answer, continents).map((c) => c.id) : [this.answer];
+  }
   private get answer() {
     return this.deck[(this.round - 1) % this.deck.length]!;
   }
@@ -122,7 +126,7 @@ export class FakeRoom {
       case "guess": {
         if (this.phase !== "playing" || message.round !== this.round) return;
         const { turn, result } = applyGuess(this.turn, this.answer, message.value, this.settings);
-        const guessId = result === "wrong" ? turn.wrong.at(-1) : undefined;
+        const guessId = this.settings.mode === "find" ? message.value : findCountryByName(message.value);
         this.turn = turn;
         this.say({ type: "result", round: this.round, result, guessId });
         this.you!.done = turn.done;
@@ -184,7 +188,7 @@ export class FakeRoom {
       for (const r of results) this.players.find((p) => p.id === r.playerId)!.score += r.points;
     for (const p of this.players) p.done = true;
     this.phase = "reveal";
-    this.reveal = { countryId: this.answer, endsAt: this.now() + REVEAL_MS, results };
+    this.reveal = { countryId: this.settings.mode === "letters" ? null : this.answer, answers: this.answers, endsAt: this.now() + REVEAL_MS, results };
   }
   /** After the reveal: the next round, sudden death, or the end. */
   next(): void {
@@ -221,7 +225,10 @@ export class FakeRoom {
             number: this.round,
             total: this.total,
             suddenDeath: this.round > this.total,
-            prompt: mode === "find" ? { mode, name: countryName(this.answer) } : { mode, countryId: this.answer },
+            prompt:
+              mode === "find" ? { mode, name: countryName(this.answer) }
+              : mode === "name" ? { mode, countryId: this.answer }
+              : { mode, letter: this.answer, total: this.answers.length },
             endsAt: this.endsAt,
           }
         : null,

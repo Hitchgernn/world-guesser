@@ -1,8 +1,9 @@
 import { countriesIn, countryName, findCountryByName } from "../shared/countries";
-import type { ErrorCode, Phase, RoomInfoResponse, RoomView, ServerMessage } from "../shared/protocol";
+import type { ErrorCode, Phase, RoomInfoResponse, RoomView, RoundView, ServerMessage } from "../shared/protocol";
 import {
   applyGuess,
   buildDeck,
+  countriesWith,
   DEFAULT_SETTINGS,
   endTurn,
   leaders,
@@ -12,8 +13,9 @@ import {
   MIN_PLAYERS,
   newTurn,
   parseSettings,
-  REVEAL_MS,
-  ROUND_MS,
+  questionsFor,
+  revealMs,
+  roundMs,
   shuffle,
   type Settings,
   type Turn,
@@ -44,6 +46,7 @@ export interface Player {
 
 export interface Round {
   number: number;
+  /** A country id, or a letter in the letters mode. */
   answerId: string;
   endsAt: number;
   /** By player id. Players without a turn only watch. */
@@ -58,9 +61,9 @@ export interface RoomState {
   players: Player[];
   /** Null while nobody is connected. */
   hostId: string | null;
-  /** The countries of the normal rounds. */
+  /** The questions of the normal rounds: country ids or letters. */
   deck: string[];
-  /** Countries that sudden death must not ask. */
+  /** Questions that sudden death must not ask. */
   used: string[];
   round: Round | null;
   suddenDeath: { count: number; contenders: string[] } | null;
@@ -169,17 +172,15 @@ export function viewFor(state: RoomState, playerId: string, now: number): RoomVi
       number: round.number,
       total: state.deck.length,
       suddenDeath: state.suddenDeath !== null,
-      prompt:
-        settings.mode === "find"
-          ? { mode: "find", name: countryName(round.answerId) }
-          : { mode: "name", countryId: round.answerId },
+      prompt: promptFor(round.answerId, settings),
       endsAt: round.endsAt,
     },
     myTurn: round?.turns[playerId] ?? null,
     reveal:
       round && phase === "reveal"
         ? {
-            countryId: round.answerId,
+            countryId: settings.mode === "letters" ? null : round.answerId,
+            answers: answersFor(round.answerId, settings),
             endsAt: state.revealEndsAt,
             results: Object.entries(round.turns).map(([id, { points, correct, wrong }]) => ({
               playerId: id,
@@ -192,6 +193,20 @@ export function viewFor(state: RoomState, playerId: string, now: number): RoomVi
     champions: state.champions,
     serverNow: now,
   };
+}
+
+const answersFor = (question: string, { mode, continents }: Settings): string[] =>
+  mode === "letters" ? countriesWith(question, continents).map((c) => c.id) : [question];
+
+function promptFor(question: string, settings: Settings): RoundView["prompt"] {
+  switch (settings.mode) {
+    case "find":
+      return { mode: "find", name: countryName(question) };
+    case "name":
+      return { mode: "name", countryId: question };
+    case "letters":
+      return { mode: "letters", letter: question, total: answersFor(question, settings).length };
+  }
 }
 
 /** The name without invisible characters, or null if it is empty or too long. */
@@ -356,7 +371,7 @@ const isPhaseOver = (state: RoomState, now: number): boolean =>
   (state.phase === "reveal" && !state.paused && now >= state.revealEndsAt);
 
 function resolveGuess(value: string, settings: Settings): string | undefined {
-  if (settings.mode === "name") return findCountryByName(value);
+  if (settings.mode !== "find") return findCountryByName(value);
   return countriesIn(settings.continents).find((c) => c.id === value)?.id;
 }
 
@@ -376,7 +391,7 @@ function startRound(state: RoomState, number: number, answerId: string, playerId
   state.round = {
     number,
     answerId,
-    endsAt: ctx.now + ROUND_MS,
+    endsAt: ctx.now + roundMs(state.settings.mode, state.suddenDeath !== null),
     turns: Object.fromEntries(playerIds.map((id) => [id, newTurn()])),
   };
 }
@@ -386,7 +401,7 @@ function startReveal(state: RoomState, ctx: Context): void {
   for (const [id, turn] of Object.entries(turns)) turns[id] = endTurn(turn);
   if (!state.suddenDeath) for (const p of state.players) p.score += turns[p.id]?.points ?? 0;
   state.phase = "reveal";
-  state.revealEndsAt = ctx.now + REVEAL_MS;
+  state.revealEndsAt = ctx.now + revealMs(state.settings.mode);
 }
 
 /** After the reveal: the next round, sudden death, or the end. */
@@ -409,7 +424,7 @@ function advance(state: RoomState, ctx: Context): void {
 }
 
 function drawUnused(state: RoomState, ctx: Context): string {
-  const all = countriesIn(state.settings.continents).map((c) => c.id);
+  const all = questionsFor(state.settings);
   let free = all.filter((id) => !state.used.includes(id));
   if (free.length === 0) {
     state.used = [state.round!.answerId];

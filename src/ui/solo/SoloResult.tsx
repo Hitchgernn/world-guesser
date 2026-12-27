@@ -25,20 +25,23 @@ interface Props {
 
 export function SoloResult({ settings, summary, bestBefore, onPlayAgain, onSettings }: Props) {
   const { score, max, firstTry, missed } = summary;
-  useEffect(() => saveBest(settings, score), [settings, score]);
-  const isBest = score > (bestBefore ?? 0);
+  const letters = settings.mode === "letters";
+  // Letters have different numbers of countries, so there the share is what compares.
+  const result = letters ? Math.round((100 * score) / max) : score;
+  useEffect(() => saveBest(settings, result), [settings, result]);
+  const isBest = result > (bestBefore ?? 0);
 
   return (
     <Page title={headline(score / max)} onBack={() => navigate("/")} backLabel="Back to start">
       <section className="card result">
         <div className="result-score">
-          <p className="big-score"><strong>{score}</strong> <span>out of {max} points</span></p>
+          <p className="big-score"><strong>{score}</strong> <span>{letters ? `of ${max} countries` : `out of ${max} points`}</span></p>
           {isBest && <p className="best is-new">New best score!</p>}
-          {!isBest && !!bestBefore && <p className="best">Your best: {bestBefore}</p>}
+          {!isBest && !!bestBefore && <p className="best">Your best: {bestBefore}{letters && "%"}</p>}
         </div>
         <p>
-          <strong>{firstTry} of {max / 3}</strong> found on the first try.
-          <br /><span className="soft">{settingsLabel(settings)}</span>
+          {!letters && <><strong>{firstTry} of {max / 3}</strong> found on the first try.<br /></>}
+          <span className="soft">{settingsLabel(settings)}</span>
         </p>
         {missed.length > 0 ? (
           <div>

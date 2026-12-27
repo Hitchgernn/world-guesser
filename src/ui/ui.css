@@ -328,6 +328,10 @@ legend {
   border-radius: 50%;
   background: var(--card-soft);
 }
+/* Three modes in two columns: the last one takes the whole row. */
+.mode-option:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 .mode-option:hover,
 .pick:hover span {
   border-color: var(--ink);

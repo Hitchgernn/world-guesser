@@ -1,17 +1,17 @@
 import { useId } from "react";
 import { CONTINENTS, countriesIn, type Continent } from "../shared/countries";
-import type { GameMode, RoundCount, Settings } from "../shared/rules";
-import { KeyboardIcon, PinIcon } from "./icons";
+import { questionsFor, ROUND_CHOICES, withMode, type GameMode, type Settings } from "../shared/rules";
+import { KeyboardIcon, LetterIcon, PinIcon } from "./icons";
 
-export const MODE_LABEL: Record<GameMode, string> = { find: "Find it", name: "Name it" };
+export const MODE_LABEL: Record<GameMode, string> = { find: "Find it", name: "Name it", letters: "List it" };
 const MODES: { mode: GameMode; text: string; icon: typeof PinIcon }[] = [
   { mode: "find", text: "Read a country's name, then click it on the map.", icon: PinIcon },
   { mode: "name", text: "See a country light up, then type its name.", icon: KeyboardIcon },
+  { mode: "letters", text: "Get a letter, then type every country that starts with it.", icon: LetterIcon },
 ];
-const ROUNDS: RoundCount[] = [10, 25, "all"];
 
 export function roundsPlayed(settings: Settings): number {
-  const available = countriesIn(settings.continents).length;
+  const available = questionsFor(settings).length;
   return settings.rounds === "all" ? available : Math.min(settings.rounds, available);
 }
 
@@ -33,6 +33,7 @@ export function SettingsForm({ settings, onChange, disabled }: Props) {
   const id = useId();
   const { mode, continents, rounds } = settings;
   const available = countriesIn(continents).length;
+  const questions = questionsFor(settings).length;
   const all = continents.length === CONTINENTS.length;
 
   if (!onChange) {
@@ -58,7 +59,7 @@ export function SettingsForm({ settings, onChange, disabled }: Props) {
         <div className="mode-options">
           {MODES.map(({ mode: value, text, icon: ModeIcon }) => (
             <label key={value} className="mode-option">
-              <input type="radio" name={`${id}-mode`} checked={mode === value} onChange={() => onChange({ ...settings, mode: value })} />
+              <input type="radio" name={`${id}-mode`} checked={mode === value} onChange={() => onChange(withMode(settings, value))} />
               <span className="mode-icon"><ModeIcon size={28} /></span>
               <span><strong>{MODE_LABEL[value]}</strong><small>{text}</small></span>
             </label>
@@ -88,17 +89,17 @@ export function SettingsForm({ settings, onChange, disabled }: Props) {
       <fieldset disabled={disabled}>
         <legend>Rounds</legend>
         <div className="round-options">
-          {ROUNDS.map((value) => (
+          {ROUND_CHOICES[mode].map((value) => (
             <label key={value} className="pick">
               <input type="radio" name={`${id}-rounds`} checked={rounds === value} onChange={() => onChange({ ...settings, rounds: value })} />
-              <span>{value === "all" ? (available ? `All ${available}` : "All") : value}</span>
+              <span>{value === "all" ? (questions ? `All ${questions}` : "All") : value}</span>
             </label>
           ))}
         </div>
         <p className="hint" aria-live="polite">
-          {available > 0 && rounds !== "all" && available < rounds
-            ? `Only ${available} countries here, so you will play ${available} rounds.`
-            : "Each country comes up once."}
+          {questions > 0 && rounds !== "all" && questions < rounds
+            ? `Only ${questions} ${mode === "letters" ? "letters" : "countries"} here, so you will play ${questions} rounds.`
+            : `Each ${mode === "letters" ? "letter" : "country"} comes up once.`}
         </p>
       </fieldset>
     </div>

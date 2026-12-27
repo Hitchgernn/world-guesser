@@ -99,6 +99,7 @@ class Client {
 /** The find mode prompt has the name, so a test can look up the answer as a player could. */
 const answerFor = (view: RoomView) => {
   const prompt = view.round!.prompt;
+  if (prompt.mode === "letters") throw new Error("letters have several answers");
   return prompt.mode === "name" ? prompt.countryId : COUNTRIES.find((c) => c.name === prompt.name)!.id;
 };
 

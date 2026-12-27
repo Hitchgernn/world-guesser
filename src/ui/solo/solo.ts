@@ -1,10 +1,11 @@
-import { applyGuess, buildDeck, endTurn, MAX_TRIES, newTurn, type Settings, type Turn } from "../../shared/rules";
+import { findCountryByName } from "../../shared/countries";
+import { applyGuess, buildDeck, countriesWith, endTurn, MAX_TRIES, newTurn, type Settings, type Turn } from "../../shared/rules";
 import type { Feedback } from "../game/feedback";
 
 export interface SoloState {
   settings: Settings;
   deck: string[];
-  /** One turn per country asked so far. The last one is the current one. */
+  /** One turn per question asked so far. The last one is the current one. */
   turns: Turn[];
   phase: "playing" | "answer" | "finished";
   feedback: Feedback | null;
@@ -21,7 +22,8 @@ export const startSolo = (settings: Settings, random?: () => number): SoloState 
 });
 
 export const currentTurn = (state: SoloState): Turn => state.turns.at(-1)!;
-export const currentCountry = (state: SoloState): string => state.deck[state.turns.length - 1]!;
+/** A country id, or a letter in the letters mode. */
+export const currentQuestion = (state: SoloState): string => state.deck[state.turns.length - 1]!;
 
 export function soloReducer(state: SoloState, action: SoloAction): SoloState {
   if (action.type === "next") {
@@ -39,13 +41,13 @@ export function soloReducer(state: SoloState, action: SoloAction): SoloState {
     turn = endTurn(before);
     feedback = null;
   } else {
-    const guess = applyGuess(before, currentCountry(state), action.value, state.settings);
+    const guess = applyGuess(before, currentQuestion(state), action.value, state.settings);
     if (guess.result === "ignored") return state;
     turn = guess.turn;
     feedback = {
       seq: (state.feedback?.seq ?? 0) + 1,
       result: guess.result,
-      countryId: guess.result === "wrong" ? turn.wrong.at(-1) : undefined,
+      countryId: state.settings.mode === "find" ? action.value : findCountryByName(action.value),
       triesLeft: MAX_TRIES - turn.wrong.length,
       points: turn.points,
     };
@@ -60,7 +62,17 @@ export interface SoloSummary {
   missed: string[];
 }
 
-export function summarize({ turns, deck }: SoloState): SoloSummary {
+export function summarize({ turns, deck, settings }: SoloState): SoloSummary {
+  if (settings.mode === "letters") {
+    const answers = deck.map((letter) => countriesWith(letter, settings.continents).map((c) => c.id));
+    const found = new Set(turns.flatMap((turn) => turn.found ?? []));
+    return {
+      score: turns.reduce((sum, turn) => sum + turn.points, 0),
+      max: answers.flat().length,
+      firstTry: 0,
+      missed: [...new Set(answers.flat())].filter((id) => !found.has(id)),
+    };
+  }
   return {
     score: turns.reduce((sum, turn) => sum + turn.points, 0),
     max: deck.length * MAX_TRIES,

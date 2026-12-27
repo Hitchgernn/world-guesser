@@ -23,6 +23,9 @@ export const PinIcon = (p: Props) => (
 export const KeyboardIcon = (p: Props) => (
   <Icon {...p}><rect x="2" y="5.5" width="20" height="13" rx="2.5" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14.5h8" /></Icon>
 );
+export const LetterIcon = (p: Props) => (
+  <Icon {...p}><path d="M3 18L8 6l5 12M4.8 14h6.4M17 7h4M17 12h4M17 17h4" /></Icon>
+);
 export const LinkIcon = (p: Props) => (
   <Icon {...p}><path d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12.5 5.8M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7l1.1-1.1" /></Icon>
 );

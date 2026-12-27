@@ -191,7 +191,8 @@
   outline-offset: 1px;
 }
 /* The field says it all. The line stays for screen readers. */
-[data-mode="name"] .hud-kicker {
+[data-mode="name"] .hud-kicker,
+[data-mode="letters"] .hud-kicker {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -230,6 +231,68 @@
   border-radius: 0 12px 12px 0;
   background: var(--land-1);
   cursor: pointer;
+}
+
+/* Letters mode */
+.letter-prompt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 540px;
+  margin: 0 auto;
+}
+.letter-prompt .name-form {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.hud-letter {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: #fff;
+  font-size: 2.2rem;
+  font-weight: 900;
+  line-height: 1;
+}
+.letter-answers {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  right: 76px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: fit-content;
+  max-width: 900px;
+  max-height: 38%;
+  margin: 0;
+  padding: 12px;
+  overflow-y: auto;
+  border-radius: var(--radius);
+  background: var(--card);
+  list-style: none;
+}
+.letter-answers li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 11px;
+  border: 2px dashed var(--ink);
+  border-radius: 16px;
+  background: #ffe9b8;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.letter-answers .is-found {
+  border: 2px solid var(--good);
+  background: var(--good);
+  color: #fff;
 }
 
 /* Feedback */
@@ -439,6 +502,20 @@
   }
   .name-input {
     font-size: 1.1rem;
+  }
+  .letter-prompt {
+    gap: 8px;
+  }
+  .hud-letter {
+    width: 48px;
+    height: 48px;
+    font-size: 1.8rem;
+  }
+  .letter-answers {
+    bottom: 10px;
+    left: 8px;
+    right: 66px;
+    padding: 8px;
   }
   .under-hud {
     gap: 6px;

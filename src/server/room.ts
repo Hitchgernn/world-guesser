@@ -88,9 +88,9 @@ export class Room extends DurableObject<Env> {
     const { error, result } = this.apply(event);
     if (result) this.send(ws, result);
     if (error) this.sendError(ws, error);
-    // The others must not notice a wrong guess, so only this player gets the new state.
+    // The others must not notice a guess that does not end the turn, so only this player gets the new state.
     const sameRound = this.state.phase === before.phase && this.state.round?.number === before.round?.number;
-    const quiet = sameRound && result?.result === "wrong" && !this.state.round?.turns[playerId!]?.done;
+    const quiet = sameRound && result && !this.state.round?.turns[playerId!]?.done;
     this.commit(quiet ? ws : undefined);
     if (event.type === "leave") this.close(ws, CLOSE.left, "Left the room");
   }
