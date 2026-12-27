@@ -4,6 +4,7 @@ import type { ErrorCode } from "../../shared/protocol";
 import type { Settings } from "../../shared/rules";
 import { saveNickname, takeSeat } from "../storage";
 import { map, openApp, pick, roundLabel, setUpBrowser } from "../testing.test-support";
+import { SKIP_GUARD_MS } from "../game/GameScreen";
 import { finalRanking, winText } from "./EndScreen";
 import { FakeRoom, fakeSocketClass, type FakeRoomOptions } from "./fakeRoom.test-support";
 
@@ -13,6 +14,9 @@ setUpBrowser();
 const europe: Settings = { mode: "find", continents: ["Europe"], rounds: 10 };
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
 const player = (id: string) => document.querySelector<HTMLElement>(`[data-player="${id}"]`)!;
+
+/** Skip does nothing right after a round starts. */
+const waitForSkip = () => new Promise((done) => setTimeout(done, SKIP_GUARD_MS + 50));
 
 /** Opens a room this tab already has a seat in. */
 async function enter(options: FakeRoomOptions = {}) {
@@ -195,6 +199,7 @@ describe("online game", () => {
     const { room, play } = await enter({ deck, rounds: 4, settings: { ...europe, mode: "name" } });
     fireEvent.click(button("Start game"));
     expect(map.props).toMatchObject({ focusId: "FRA", marks: { FRA: "highlight" } });
+    await waitForSkip();
     fireEvent.click(button("Skip"));
     expect(screen.getByRole<HTMLInputElement>("textbox").value).toBe("");
     expect(document.body.textContent).not.toContain("France");
@@ -218,6 +223,16 @@ describe("online game", () => {
     play(() => room.finish(["p1", "p2"]));
     expect(screen.getByRole("heading", { name: "Ben and Cleo share the win!" })).toBeTruthy();
     expect(screen.getByText(/Waiting for the host/)).toBeTruthy();
+  });
+
+  it("removes old feedback after a skip", async () => {
+    await enter({ deck, rounds: 4 });
+    fireEvent.click(button("Start game"));
+    pick("DEU");
+    expect(screen.getByText("That's Germany. 2 tries left")).toBeTruthy();
+    await waitForSkip();
+    fireEvent.click(button("Skip"));
+    expect(screen.queryByText(/That's Germany/)).toBeNull();
   });
 
   it("asks before leaving", async () => {
@@ -275,6 +290,15 @@ describe("connection", () => {
     await act(() => vi.advanceTimersByTimeAsync(1_000));
     expect(room.tokens).toHaveLength(2);
   });
+});
+
+it("checks the connection quickly when the tab comes back", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const { room } = await enter();
+  room.answerPings = false;
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  await act(() => vi.advanceTimersByTimeAsync(3_100));
+  expect(screen.getByText("Reconnecting...")).toBeTruthy();
 });
 
 describe("final ranking", () => {

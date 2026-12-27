@@ -6,7 +6,9 @@ import {
   createRoom,
   EMPTY_ROOM_MS,
   isAbandoned,
+  KEEP_SEAT_MS,
   nextDeadline,
+  RETURN_MS,
   step,
   viewFor,
   type RoomEvent,
@@ -177,9 +179,21 @@ describe("starting", () => {
     expect(start().error).toBe("need-players");
     expect(state.players).toHaveLength(2);
   });
-  it("drops disconnected players and goes to round 1", () => {
+  it("keeps the seat of a player who just lost the connection, without waiting for them each round", () => {
+    joinAll("a", "b", "c");
+    disconnect("c");
+    wait(KEEP_SEAT_MS - 1);
+    start();
+    expect(state.players.map((p) => p.id)).toEqual(["a", "b", "c"]);
+    skip("a");
+    skip("b");
+    expect(state.phase).toBe("reveal");
+    expect(join("c").error).toBeUndefined();
+  });
+  it("drops players who are gone for long and goes to round 1", () => {
     joinAll("a", "b", "c");
     disconnect("b");
+    wait(KEEP_SEAT_MS);
     configure("a", EUROPE);
     start();
     expect(state.players.map((p) => p.id)).toEqual(["a", "c"]);
@@ -260,8 +274,26 @@ describe("rounds", () => {
     disconnect("b");
     expect(state.phase).toBe("playing");
     leave("c");
+    expect(state.phase).toBe("playing");
+    expect(nextDeadline(state)).toBe(now + RETURN_MS);
+    wait(RETURN_MS - 1);
+    expect(state.phase).toBe("playing");
+    wait(1);
     expect(state.phase).toBe("reveal");
     expect(view("a").reveal!.results.map((r) => r.playerId)).toEqual(["a", "b"]);
+  });
+
+  it("lets a player reload the page while the others are done", () => {
+    disconnect("b");
+    skip("a");
+    skip("c");
+    wait(1000);
+    join("b");
+    wait(RETURN_MS);
+    expect(state.phase).toBe("playing");
+    expect(nextDeadline(state)).toBe(state.round!.endsAt);
+    score("b", 3);
+    expect(view("b")).toMatchObject({ phase: "reveal", myTurn: { points: 3 } });
   });
 
   it("goes on with one player", () => {
@@ -431,7 +463,9 @@ describe("sudden death", () => {
   it("counts a disconnected contender as 0 points", () => {
     normalGame({ a: 3, b: 3, c: 0 });
     disconnect("a");
-    round({ b: 1 });
+    score("b", 1);
+    wait(RETURN_MS);
+    wait(REVEAL_MS);
     expect(state.champions).toEqual(["b"]);
   });
 

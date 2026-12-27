@@ -130,9 +130,17 @@ export function useMapView(
     moved.current = true;
     animate(limit(centerOn((size.width / 2 - x) / k, (size.height / 2 - y) / k, next, size)), 250);
   };
+  const canZoom = () => view.current.k < zoom.scaleExtent()[1] * 0.99;
+  /** Zooms in on a screen point and brings it to the middle. */
+  const zoomTo = (point: { x: number; y: number }) => {
+    const { k, x, y } = view.current;
+    moved.current = true;
+    const next = Math.min(zoom.scaleExtent()[1], k * 3);
+    animate(limit(centerOn((point.x - x) / k, (point.y - y) / k, next, size)), 350);
+  };
   const reset = () => {
     moved.current = false;
     animate(goal(), 500);
   };
-  return { view, zoomBy, reset };
+  return { view, zoomBy, zoomTo, canZoom, reset };
 }

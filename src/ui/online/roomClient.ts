@@ -5,6 +5,8 @@ import type { Seat } from "../storage";
 
 export const PING_MS = 25_000;
 const PONG_TIMEOUT_MS = 10_000;
+/** Shorter when there is a reason to doubt the connection. */
+const WAKE_TIMEOUT_MS = 3_000;
 const RETRY_MS = [500, 1000, 2000, 4000, 8000];
 
 /** Close codes sent by the server. */
@@ -132,11 +134,14 @@ export class RoomClient {
       this.failures = 0;
       this.clockOffset = view.serverNow - performance.now();
       const sameRound = view.round !== null && view.round.number === before?.round?.number;
+      // After Skip or a timeout, the message about an earlier guess is out of date.
+      const { myTurn } = view;
+      const gaveUp = !!myTurn?.done && !myTurn.correct && myTurn.wrong.length < MAX_TRIES;
       const samePhase = view.phase === before?.phase;
       this.set({
         view,
         connection: "open",
-        feedback: sameRound ? feedback : null,
+        feedback: sameRound && !gaveUp ? feedback : null,
         error: samePhase ? this.snapshot.error : null,
       });
       return;
@@ -182,20 +187,24 @@ export class RoomClient {
     }
   }
 
-  private ping(socket: WebSocket): void {
+  private ping(socket: WebSocket, timeout = PONG_TIMEOUT_MS): void {
     if (socket.readyState !== WebSocket.OPEN) return;
     this.pongTimer ??= setTimeout(() => {
       if (this.socket !== socket) return;
       // Dead without a close event, for example after changing networks.
       this.dropSocket();
       this.retryLater();
-    }, PONG_TIMEOUT_MS);
+    }, timeout);
     socket.send("ping");
   }
 
-  /** Retries at once when the network or the tab comes back. */
+  /** When the network or the tab comes back: retries at once, or checks that the connection still works. */
   readonly wake = (): void => {
-    if (this.snapshot.connection === "reconnecting" && !this.socket && document.visibilityState !== "hidden") this.connect();
+    if (this.snapshot.connection === "open" && this.socket) {
+      clearTimeout(this.pongTimer);
+      this.pongTimer = undefined;
+      this.ping(this.socket, WAKE_TIMEOUT_MS);
+    } else if (this.snapshot.connection === "reconnecting" && !this.socket && document.visibilityState !== "hidden") this.connect();
   };
 
   readonly send = (message: ClientMessage): void => {

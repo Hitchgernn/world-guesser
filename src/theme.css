@@ -10,6 +10,8 @@
   --inactive: #bcc7cb;
   --good: #1f8a3b;
   --bad: #c8102e;
+  /* Wrong guesses on the map: unlike any land color. */
+  --wrong: #26343b;
   --gold: #ffb400;
   --focus: #0b2530;
   --radius: 14px;

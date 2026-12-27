@@ -21,17 +21,20 @@ const ALIASES = {
   GBR: ["UK", "Great Britain", "Britain"],
   ARE: ["UAE", "Emirates"],
   COD: ["DRC", "Democratic Republic of the Congo", "Congo Kinshasa", "Congo DR"],
-  COG: ["Congo", "Congo Brazzaville", "Congo Republic"],
-  CIV: ["Cote d'Ivoire"], CPV: ["Cabo Verde"], CZE: ["Czech Republic"],
+  COG: ["Congo", "Congo Brazzaville", "Congo Republic", "Republic of Congo"],
+  CIV: ["Cote d'Ivoire", "Cote d Ivoire"], CPV: ["Cabo Verde"], CZE: ["Czech Republic"],
   MMR: ["Burma"], SWZ: ["Swaziland"], TLS: ["East Timor"], TUR: ["Turkey", "Turkiye"],
-  MKD: ["Macedonia"], NLD: ["Holland", "The Netherlands"], VAT: ["Vatican", "Holy See"],
-  BIH: ["Bosnia", "Bosnia Herzegovina"], PRK: ["DPRK"], KOR: ["Korea South"],
+  MKD: ["Macedonia", "Republic of Macedonia"], NLD: ["Holland", "The Netherlands"], VAT: ["Vatican", "Holy See"],
+  BIH: ["Bosnia", "Bosnia Herzegovina"], PRK: ["DPRK", "Korea North"], KOR: ["Korea South"],
   CAF: ["CAR"], PNG: ["PNG"], STP: ["Sao Tome"], ATG: ["Antigua"], TTO: ["Trinidad"],
-  KNA: ["St Kitts", "Saint Kitts", "St Kitts and Nevis"], LCA: ["St Lucia"],
+  KNA: ["St Kitts", "Saint Kitts", "St Kitts and Nevis", "Kitts and Nevis"], LCA: ["St Lucia"],
   VCT: ["St Vincent", "Saint Vincent", "St Vincent and the Grenadines"],
   FSM: ["Federated States of Micronesia"], GMB: ["The Gambia"], BHS: ["The Bahamas"],
-  SRB: [], PSE: ["State of Palestine"], TWN: ["Republic of China", "Chinese Taipei"],
+  BFA: ["Burkina"], LUX: ["Luxemburg"], PSE: ["State of Palestine"], TWN: ["Republic of China", "Chinese Taipei"],
 };
+
+// Listed as other names in the source, but nobody means the country by them.
+const NOT_NAMES = new Set(["island", "timor"]);
 
 const normalize = (s) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
@@ -45,7 +48,7 @@ const playable = source.filter((c) => c.unMember || EXTRA.has(c.cca3));
 const primary = new Map(playable.map((c) => [normalize(c.name.common), idOf(c)]));
 const candidates = playable.map((c) => {
   const manual = ALIASES[c.cca3] ?? [];
-  const listed = [c.name.official, ...c.altSpellings].filter((a) => normalize(a).length > 3);
+  const listed = [c.name.official, ...c.altSpellings].filter((a) => normalize(a).length > 3 && !NOT_NAMES.has(normalize(a)));
   return { c, manual: new Set(manual.map(normalize)), listed: new Set(listed.map(normalize)) };
 });
 const uses = new Map();

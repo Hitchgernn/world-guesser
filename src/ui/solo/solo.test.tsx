@@ -148,6 +148,20 @@ describe("solo game", () => {
     expect(input.value).toBe("");
   });
 
+  it("does not skip the next country on a double click on Next", () => {
+    vi.useFakeTimers();
+    start(south);
+    act(() => vi.advanceTimersByTime(1000));
+    fireEvent.click(button("Skip"));
+    fireEvent.click(button("Next"));
+    fireEvent.click(button("Skip"));
+    expect(roundLabel()).toBe("Round 2/10");
+    expect(button("Skip")).toBeTruthy();
+    act(() => vi.advanceTimersByTime(1000));
+    fireEvent.click(button("Skip"));
+    expect(button("Next")).toBeTruthy();
+  });
+
   it("asks before leaving, also with Back", async () => {
     start(south);
     act(() => history.back());

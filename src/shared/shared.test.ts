@@ -27,10 +27,10 @@ describe("country data", () => {
     ["usa", "USA"], ["  United STATES ", "USA"], ["cote d'ivoire", "CIV"], ["Turkey", "TUR"], ["uk", "GBR"],
     ["St. Lucia", "LCA"], ["the gambia", "GMB"], ["Sao Tome & Principe", "STP"], ["Guinea Bissau", "GNB"],
     ["Guinea", "GIN"], ["Niger", "NER"], ["Congo", "COG"], ["DR Congo", "COD"], ["Czech Republic", "CZE"],
-    ["the netherlands", "NLD"], ["South Korea", "KOR"], ["North Korea", "PRK"], ["Kosovo", "XKX"],
+    ["the netherlands", "NLD"], ["South Korea", "KOR"], ["North Korea", "PRK"], ["Republic of Congo", "COG"], ["Cote d Ivoire", "CIV"], ["Kosovo", "XKX"],
   ])("accepts %s", (text, id) => expect(findCountryByName(text)).toBe(id));
   it("rejects text that is not a country", () => {
-    for (const t of ["", "Atlantis", "Korea", "the"]) expect(findCountryByName(t), t).toBeUndefined();
+    for (const t of ["", "Atlantis", "Korea", "the", "Island"]) expect(findCountryByName(t), t).toBeUndefined();
     expect(normalizeName("Türkiye")).toBe("turkiye");
   });
 });

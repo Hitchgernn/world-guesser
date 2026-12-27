@@ -1,9 +1,9 @@
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { countryName, type Continent } from "../shared/countries";
 import type { MapMark, WorldMapProps } from "../shared/map";
 import type { Size, View } from "./frame";
 import { buildGeometry, type MapGeometry, type MapShape, type Place } from "./geometry";
-import { CIRCLE_RADIUS, circlesAt, needsCircle, pickAt, placeLabels, type Circle } from "./tiny";
+import { AMBIGUOUS, CIRCLE_RADIUS, circlesAt, needsCircle, pickAt, placeLabels, type Circle } from "./tiny";
 import { useMapView } from "./useMapView";
 import type { Shape } from "./world";
 
@@ -99,7 +99,15 @@ function MapCanvas({ geometry, size, marks, onPick, focusId, showNames }: Canvas
     const next = detailAt(view.k);
     setDetail((old) => (old.circles === next.circles && old.icons === next.icons ? old : next));
   };
-  const { view, zoomBy, reset } = useMapView(svgRef, geometry, size, focusId, show);
+  const { view, zoomBy, zoomTo, canZoom, reset } = useMapView(svgRef, geometry, size, focusId, show);
+
+  // Tells the player why a click on a crowded spot moved the map instead of counting as a guess.
+  const [zoomHints, setZoomHints] = useState(0);
+  useEffect(() => {
+    if (zoomHints === 0) return;
+    const timer = setTimeout(() => setZoomHints(0), 2500);
+    return () => clearTimeout(timer);
+  }, [zoomHints]);
 
   // New marks can need new circles; new circles need a position.
   useLayoutEffect(() => show(view.current), [detailAt]);
@@ -142,10 +150,14 @@ function MapCanvas({ geometry, size, marks, onPick, focusId, showNames }: Canvas
 
   const countryAt = (event: { clientX: number; clientY: number; target: EventTarget }, touch: boolean) => {
     const box = svgRef.current!.getBoundingClientRect();
-    const target = document.elementFromPoint?.(event.clientX, event.clientY) ?? (event.target as Element);
-    const shape = target.closest("[data-shape]")?.getAttribute("data-shape") ?? undefined;
+    // Circles lie on top of the land, so look at everything under the point.
+    const stack = document.elementsFromPoint?.(event.clientX, event.clientY) ?? [event.target as Element];
+    const shapeId = stack.find((e) => e.hasAttribute("data-shape"))?.getAttribute("data-shape") ?? undefined;
+    const place = shapeId === undefined ? undefined : geometry.places.get(shapeId);
+    const shape = place && { id: place.id, pixels: place.size * view.current.k };
     const point = { x: event.clientX - box.left, y: event.clientY - box.top };
-    return { ...point, id: pickAt(point, circlesNow(view.current), shape, touch) };
+    const found = pickAt(point, circlesNow(view.current), shape, touch, onPick !== undefined && canZoom());
+    return { ...point, id: found === AMBIGUOUS ? undefined : found, ambiguous: found === AMBIGUOUS };
   };
 
   // Own tap detection: browsers disagree on whether a slightly moving finger makes a click.
@@ -170,7 +182,13 @@ function MapCanvas({ geometry, size, marks, onPick, focusId, showNames }: Canvas
     const tap = isTap(event);
     press.current = null;
     if (!tap) return;
-    const { id, x, y } = countryAt(event, event.pointerType !== "mouse");
+    const { id, x, y, ambiguous } = countryAt(event, event.pointerType !== "mouse");
+    if (ambiguous) {
+      zoomTo({ x, y });
+      setZoomHints((n) => n + 1);
+      return;
+    }
+    setZoomHints(0);
     if (event.pointerType !== "mouse" && showNames) hover(id, x, y);
     if (id !== undefined) onPick?.(id);
   };
@@ -250,6 +268,7 @@ function MapCanvas({ geometry, size, marks, onPick, focusId, showNames }: Canvas
         </g>
       </svg>
       {showNames && <div ref={tooltipRef} className="wm-tooltip" hidden />}
+      <p className="wm-hint" role="status">{zoomHints > 0 && onPick ? "Zoomed in. Pick again" : ""}</p>
       <div className="wm-controls">
         <button type="button" aria-label="Zoom in" onClick={() => zoomBy(2)}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>

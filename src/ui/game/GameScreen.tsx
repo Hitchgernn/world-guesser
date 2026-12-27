@@ -1,4 +1,4 @@
-import { memo, useMemo, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
 import WorldMap from "../../map/WorldMap";
 import { countryName, type Continent } from "../../shared/countries";
 import type { MapMark } from "../../shared/map";
@@ -9,6 +9,8 @@ import { NameInput } from "./NameInput";
 import { useVisibleArea } from "./useVisibleArea";
 
 const Map = memo(WorldMap);
+
+export const SKIP_GUARD_MS = 400;
 
 /** Keeps the same object while its content is the same, so the map is not drawn again. */
 function useStable<T>(value: T): T {
@@ -74,6 +76,15 @@ export function GameScreen(props: GameScreenProps) {
   for (const id of turn?.wrong ?? []) marks[id] = "wrong";
   if (known) marks[known] = correct || (!turn && !!answerId) ? "correct" : "missed";
 
+  // Skip and Next share a button: a double click on Next must not skip the new country.
+  const roundStart = useRef(0);
+  useEffect(() => {
+    roundStart.current = performance.now();
+  }, [props.roundKey]);
+  const skip = () => {
+    if (performance.now() - roundStart.current > SKIP_GUARD_MS) props.onSkip();
+  };
+
   let kicker = "Watching";
   if (active) kicker = mode === "find" ? "Find" : "Name this country";
   else if (correct) kicker = mode === "find" ? "You found it" : "You got it";
@@ -93,7 +104,7 @@ export function GameScreen(props: GameScreenProps) {
 
   return (
     <div className="stage" ref={area}>
-      <div className="stage-inner" data-mode={mode}>
+      <div className="stage-inner" data-mode={mode} inert={!!props.children}>
         <header className={`hud ${outcome}`}>
           <h1 className="sr-only" tabIndex={-1}>{mode === "find" ? "Find the country" : "Name the country"}</h1>
           <button type="button" className="hud-leave" aria-label="Leave game" title="Leave game" onClick={props.onLeave}>
@@ -137,7 +148,8 @@ export function GameScreen(props: GameScreenProps) {
               // One button for both, so that it keeps the focus.
               <button
                 type="button" className={`btn ${action ? "btn-primary" : ""}`} disabled={!action && !canGuess}
-                onMouseDown={(e) => mode === "name" && e.preventDefault()} onClick={action?.onClick ?? props.onSkip}
+                onMouseDown={(e) => mode === "name" && e.preventDefault()} onClick={action?.onClick ?? skip}
+                onKeyDown={(e) => e.repeat && e.preventDefault()}
               >
                 {action?.label ?? "Skip"}
               </button>

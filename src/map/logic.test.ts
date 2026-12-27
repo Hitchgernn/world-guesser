@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CONTINENTS, countriesIn, type Continent } from "../shared/countries";
 import { centerLongitude, fitBox, focusView, interpolateView, MAX_SCALE } from "./frame";
 import { buildGeometry, innerPoint } from "./geometry";
-import { circlesAt, needsCircle, pickAt, placeLabels } from "./tiny";
+import { AMBIGUOUS, circlesAt, needsCircle, pickAt, placeLabels } from "./tiny";
 import { readWorld } from "./world";
 
 const topology = JSON.parse(readFileSync("public/world.json", "utf8"));
@@ -87,11 +87,24 @@ describe("tiny countries", () => {
     { id: "B", x: 110, y: 100, r: 11 },
   ];
   it("picks the nearest center, then the shape, then a circle near the finger", () => {
-    expect(pickAt({ x: 104, y: 100 }, circles, "BIG", false)).toBe("A");
-    expect(pickAt({ x: 106, y: 100 }, circles, "BIG", false)).toBe("B");
-    expect(pickAt({ x: 128, y: 100 }, circles, "BIG", true)).toBe("BIG");
-    expect(pickAt({ x: 128, y: 100 }, circles, undefined, true)).toBe("B");
-    expect(pickAt({ x: 128, y: 100 }, circles, undefined, false)).toBeUndefined();
+    const big = { id: "BIG", pixels: 200 };
+    expect(pickAt({ x: 104, y: 100 }, circles, undefined, false, true)).toBe("A");
+    expect(pickAt({ x: 106, y: 100 }, circles, undefined, false, true)).toBe("B");
+    expect(pickAt({ x: 128, y: 100 }, circles, big, true, true)).toBe("BIG");
+    expect(pickAt({ x: 128, y: 100 }, circles, undefined, true, true)).toBe("B");
+    expect(pickAt({ x: 128, y: 100 }, circles, undefined, false, true)).toBeUndefined();
+  });
+  it("never takes a click on another country's land for the tiny one next to it", () => {
+    const big = { id: "BIG", pixels: 200 };
+    const small = { id: "SMALL", pixels: 12 };
+    expect(pickAt({ x: 98, y: 100 }, circles, big, false, true)).toBe("A");
+    expect(pickAt({ x: 92, y: 100 }, circles, big, false, true)).toBe("BIG");
+    expect(pickAt({ x: 98, y: 100 }, circles, small, false, true)).toBe(AMBIGUOUS);
+    expect(pickAt({ x: 92, y: 100 }, circles, { id: "BIG", pixels: 60 }, true, true)).toBe(AMBIGUOUS);
+    expect(pickAt({ x: 92, y: 100 }, circles, big, true, true)).toBe("A");
+    expect(pickAt({ x: 90, y: 100 }, circles, big, true, true)).toBe("BIG");
+    expect(pickAt({ x: 90, y: 100 }, circles, small, true, false)).toBe("SMALL");
+    expect(pickAt({ x: 98, y: 100 }, circles, { id: "A", pixels: 3 }, true, true)).toBe("A");
   });
 
   it("shrinks crowded circles on phones only, and never marked ones", () => {

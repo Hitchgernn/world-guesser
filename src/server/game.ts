@@ -23,6 +23,10 @@ import {
 
 /** A room nobody is connected to is deleted after this time. */
 export const EMPTY_ROOM_MS = 10 * 60_000;
+/** A round waits this long for a player who lost the connection, for example by reloading the page. */
+export const RETURN_MS = 5_000;
+/** Players who lost the connection less than this ago still take part in a new game. */
+export const KEEP_SEAT_MS = 60_000;
 export const TOKEN_LENGTH = { min: 16, max: 100 };
 
 export interface Player {
@@ -34,6 +38,8 @@ export interface Player {
   /** Includes the current round only from its reveal on. */
   score: number;
   connected: boolean;
+  /** Set while not connected. */
+  disconnectedAt: number | null;
 }
 
 export interface Round {
@@ -126,7 +132,7 @@ export function step(before: RoomState, event: RoomEvent, ctx: Context): Step {
 /** When the room next needs a "tick" or a check for deletion, or null if it only waits for players. */
 export function nextDeadline(state: RoomState): number | null {
   const times: number[] = [];
-  if (state.phase === "playing" && state.round) times.push(state.round.endsAt);
+  if (state.phase === "playing" && state.round) times.push(Math.min(state.round.endsAt, roundWaitsUntil(state)));
   if (state.phase === "reveal" && !state.paused) times.push(state.revealEndsAt);
   if (state.emptySince !== null) times.push(state.emptySince + EMPTY_ROOM_MS);
   return times.length > 0 ? Math.min(...times) : null;
@@ -208,7 +214,7 @@ const refuse = (error: ErrorCode): Outcome => ({ changed: false, error });
 
 /** Changes `state` in place. The caller drops it when `changed` is false. */
 function handle(state: RoomState, event: RoomEvent, ctx: Context): Outcome {
-  if (event.type === "tick") return UNCHANGED;
+  if (event.type === "tick") return isRoundComplete(state, ctx.now) ? CHANGED : UNCHANGED;
   if (event.type === "join") return join(state, event, ctx);
 
   const player = state.players.find((p) => p.id === event.playerId);
@@ -219,6 +225,7 @@ function handle(state: RoomState, event: RoomEvent, ctx: Context): Outcome {
     case "disconnect":
       if (!player.connected) return UNCHANGED;
       player.connected = false;
+      player.disconnectedAt = ctx.now;
       return CHANGED;
 
     case "leave":
@@ -270,6 +277,7 @@ function join(state: RoomState, event: Extract<RoomEvent, { type: "join" }>, ctx
   if (seat) {
     if (seat.connected) return UNCHANGED;
     seat.connected = true;
+    seat.disconnectedAt = null;
     if (state.paused) advance(state, ctx);
     return CHANGED;
   }
@@ -283,7 +291,7 @@ function join(state: RoomState, event: Extract<RoomEvent, { type: "join" }>, ctx
   const colors = new Set(state.players.map((p) => p.color));
   let color = 0;
   while (colors.has(color)) color++;
-  state.players.push({ id: newId, token, name: freeName(state, name), color, score: 0, connected: true });
+  state.players.push({ id: newId, token, name: freeName(state, name), color, score: 0, connected: true, disconnectedAt: null });
   return CHANGED;
 }
 
@@ -320,15 +328,26 @@ function settle(state: RoomState, ctx: Context): void {
   } else if (state.phase === "playing" && state.round) {
     const contenders = state.suddenDeath?.contenders;
     if (contenders?.length === 1) return finish(state, contenders);
-    const { turns } = state.round;
-    const waiting = connected.filter((p) => p.id in turns);
-    // If all of them lost their connection, they have until the deadline to return.
-    const isDone = (id: string) => turns[id]?.done;
-    if (waiting.length > 0 ? waiting.every((p) => isDone(p.id)) : Object.keys(turns).every(isDone)) {
-      startReveal(state, ctx);
-    }
+    if (isRoundComplete(state, ctx.now)) startReveal(state, ctx);
   }
 }
+
+/**
+ * When the round may end early: Infinity while a connected player is still guessing, a time while
+ * it only waits for players who may come back, and 0 when everybody is done.
+ */
+function roundWaitsUntil(state: RoomState): number {
+  const { turns } = state.round!;
+  const unfinished = state.players.filter((p) => turns[p.id]?.done === false);
+  if (unfinished.length === 0) return 0;
+  if (unfinished.some((p) => p.connected)) return Infinity;
+  // If all players of the round lost their connection, they have until the deadline to return.
+  if (!state.players.some((p) => p.connected && p.id in turns)) return Infinity;
+  return Math.max(...unfinished.map((p) => (p.disconnectedAt ?? 0) + RETURN_MS));
+}
+
+const isRoundComplete = (state: RoomState, now: number): boolean =>
+  state.phase === "playing" && state.round !== null && now >= roundWaitsUntil(state);
 
 const isRunning = (state: RoomState): boolean => state.phase === "playing" || state.phase === "reveal";
 
@@ -342,7 +361,7 @@ function resolveGuess(value: string, settings: Settings): string | undefined {
 }
 
 function startGame(state: RoomState, ctx: Context): void {
-  removePlayers(state, (p) => !p.connected);
+  removePlayers(state, (p) => !p.connected && ctx.now >= (p.disconnectedAt ?? 0) + KEEP_SEAT_MS);
   for (const p of state.players) p.score = 0;
   state.champions = [];
   state.suddenDeath = null;

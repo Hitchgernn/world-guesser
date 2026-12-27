@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { countriesIn, countryName, COUNTRIES } from "../shared/countries";
 import { ROOM_CODE_PATTERN, type ClientMessage, type RoomView, type ServerMessage } from "../shared/protocol";
 import { REVEAL_MS, ROUND_MS } from "../shared/rules";
-import { EMPTY_ROOM_MS } from "./game";
-import { IDLE_CHECK_MS, type Room } from "./room";
+import { EMPTY_ROOM_MS, RETURN_MS } from "./game";
+import { IDLE_CHECK_MS, MAX_WAITING_SOCKETS, SILENT_MS, type Room } from "./room";
 
 const ORIGIN = "https://example.com";
 const http = (path: string, init?: RequestInit) => exports.default.fetch(new Request(ORIGIN + path, init));
@@ -257,6 +257,35 @@ describe("a game", () => {
     expect([...a.raw, ...b.raw].join()).not.toContain("secret-token");
   });
 
+  it("does not let others notice a wrong guess", async () => {
+    const { a, b } = await startedGame();
+    const answer = answerFor(a.view);
+    const before = b.raw.length;
+    a.guess(countriesIn(a.view.settings.continents).find((c) => c.id !== answer)!.id);
+    await a.until((v) => v.myTurn!.wrong.length === 1);
+    b.send("ping");
+    await vi.waitFor(() => expect(b.raw.at(-1)).toBe("pong"), { interval: 5 });
+    expect(b.raw).toHaveLength(before + 1);
+  });
+
+  it("closes sockets that never join, but not players", async () => {
+    const { code, a } = await startedGame();
+    const waiting = [];
+    for (let i = 0; i <= MAX_WAITING_SOCKETS; i++) waiting.push(await Client.open(code));
+    await waiting[0]!.untilClosed(1008);
+    expect(waiting.at(-1)!.closed).toBeNull();
+    expect(a.closed).toBeNull();
+  });
+
+  it("drops a player whose socket went silent", async () => {
+    const code = await createRoom();
+    const a = await Client.join(code, "Ann");
+    skipped += SILENT_MS + 1000;
+    const b = await Client.join(code, "Bob");
+    await a.untilClosed(1001);
+    expect(b.view.players.map((p) => [p.connected, p.isHost])).toEqual([[false, false], [true, true]]);
+  });
+
   it("keeps the score of a player who reconnects", async () => {
     const { code, a, b } = await startedGame();
     b.guess(answerFor(b.view));
@@ -270,10 +299,12 @@ describe("a game", () => {
   });
 
   it("ends the round when the last unfinished player disconnects", async () => {
-    const { a, b } = await startedGame();
+    const { code, a, b } = await startedGame();
     a.skip();
     await a.until((v) => v.myTurn!.done);
     b.ws.close();
+    await a.until((v) => !v.players[1]!.connected);
+    await pass(code, RETURN_MS);
     await a.until((v) => v.phase === "reveal");
   });
 

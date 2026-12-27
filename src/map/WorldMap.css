@@ -52,6 +52,24 @@
   filter: brightness(1.2);
 }
 
+.wm-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  margin: 0;
+  padding: 10px 18px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.wm-hint:empty {
+  display: none;
+}
+
 /* Marks differ in outline and icon, not only in color. */
 .wm-land[data-mark] {
   stroke-width: 2.5;
@@ -66,8 +84,8 @@
   fill: var(--good);
 }
 .wm-land[data-mark="wrong"] {
-  fill: var(--bad);
-  stroke: var(--ink);
+  fill: var(--wrong);
+  stroke: #fff;
 }
 .wm-land[data-mark="missed"] {
   fill: var(--gold);
@@ -96,7 +114,7 @@
   fill: var(--good);
 }
 [data-mark="wrong"] > .wm-ring {
-  fill: var(--bad);
+  fill: var(--wrong);
 }
 [data-mark="missed"] > .wm-ring {
   fill: var(--gold);

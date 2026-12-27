@@ -9,6 +9,11 @@ export const MAX_MESSAGES_PER_SECOND = 20;
 /** A restart of the object can drop sockets without a close event, so rooms in use look for that at times. */
 export const IDLE_CHECK_MS = 60 * 60_000;
 
+/** Browsers ping every 25 seconds, or every minute in a background tab. Longer silence means a dead socket. */
+export const SILENT_MS = 150_000;
+/** Real clients join right after connecting, so only a few sockets can be waiting to join. */
+export const MAX_WAITING_SOCKETS = 8;
+
 const STORAGE_KEY = "room";
 
 const ERROR_TEXT: Record<ErrorCode, string> = {
@@ -53,6 +58,8 @@ export class Room extends DurableObject<Env> {
   override fetch(): Response {
     const { 0: client, 1: server } = new WebSocketPair();
     if (this.state) {
+      const waiting = this.ctx.getWebSockets().filter((ws) => !playerOf(ws));
+      if (waiting.length >= MAX_WAITING_SOCKETS) for (const ws of waiting) this.close(ws, 1008, "Did not join");
       this.ctx.acceptWebSocket(server);
     } else {
       // A hibernatable socket closed before the response is sent would stay open for 10 more seconds.
@@ -77,10 +84,14 @@ export class Room extends DurableObject<Env> {
     if (!event) return this.sendError(ws, "bad-message");
 
     if (event.type === "leave") ws.serializeAttachment(null);
+    const before = this.state;
     const { error, result } = this.apply(event);
     if (result) this.send(ws, result);
     if (error) this.sendError(ws, error);
-    this.commit();
+    // The others must not notice a wrong guess, so only this player gets the new state.
+    const sameRound = this.state.phase === before.phase && this.state.round?.number === before.round?.number;
+    const quiet = sameRound && result?.result === "wrong" && !this.state.round?.turns[playerId!]?.done;
+    this.commit(quiet ? ws : undefined);
     if (event.type === "leave") this.close(ws, CLOSE.left, "Left the room");
   }
 
@@ -97,6 +108,7 @@ export class Room extends DurableObject<Env> {
   override async alarm(): Promise<void> {
     this.alarmAt = null;
     if (!this.state) return;
+    this.dropSilentSockets();
     this.dropLostPlayers();
     if (isAbandoned(this.state, Date.now())) {
       this.state = this.saved = null;
@@ -111,6 +123,7 @@ export class Room extends DurableObject<Env> {
 
   private join(ws: WebSocket, { name, token }: Record<string, unknown>): void {
     if (typeof name !== "string" || typeof token !== "string") return this.reject(ws, "bad-message");
+    this.dropSilentSockets();
     const { error } = this.apply({ type: "join", name, token, newId: crypto.randomUUID() });
     const player = error ? undefined : this.state?.players.find((p) => p.token === token);
     if (!player) {
@@ -123,7 +136,7 @@ export class Room extends DurableObject<Env> {
       other.serializeAttachment(null);
       this.close(other, CLOSE.openedElsewhere, "Opened elsewhere");
     }
-    ws.serializeAttachment({ playerId: player.id });
+    ws.serializeAttachment({ playerId: player.id, joinedAt: Date.now() });
     // Taking over an open seat changes nothing for the others, but this socket has not seen the room yet.
     if (this.state === this.saved) this.sendView(ws);
     this.commit();
@@ -136,13 +149,13 @@ export class Room extends DurableObject<Env> {
     return reply;
   }
 
-  /** Stores the state and shows it to everybody, if it changed. */
-  private commit(): void {
+  /** Stores the state and shows it to everybody, or only to one player, if it changed. */
+  private commit(only?: WebSocket): void {
     if (!this.state || this.state === this.saved) return;
     this.saved = this.state;
     this.ctx.storage.kv.put(STORAGE_KEY, this.state);
     this.schedule();
-    for (const ws of this.ctx.getWebSockets()) this.sendView(ws);
+    for (const ws of only ? [only] : this.ctx.getWebSockets()) this.sendView(ws);
   }
 
   private schedule(): void {
@@ -161,6 +174,16 @@ export class Room extends DurableObject<Env> {
     const online = new Set(this.ctx.getWebSockets().map(playerOf));
     for (const p of this.state?.players ?? []) {
       if (p.connected && !online.has(p.id)) this.apply({ type: "disconnect", playerId: p.id });
+    }
+  }
+
+  /** A phone that lost its network does not close its socket, but it stops sending pings. */
+  private dropSilentSockets(): void {
+    const limit = Date.now() - SILENT_MS;
+    for (const ws of this.ctx.getWebSockets()) {
+      const joinedAt = attachmentOf(ws)?.joinedAt;
+      const pinged = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
+      if (joinedAt !== undefined && Math.max(joinedAt, pinged) < limit) this.close(ws, 1001, "No sign of life");
     }
   }
 
@@ -209,9 +232,9 @@ export class Room extends DurableObject<Env> {
 }
 
 /** The player whose seat this socket holds. */
-function playerOf(ws: WebSocket): string | null {
-  return (ws.deserializeAttachment() as { playerId: string } | null)?.playerId ?? null;
-}
+const playerOf = (ws: WebSocket): string | null => attachmentOf(ws)?.playerId ?? null;
+
+const attachmentOf = (ws: WebSocket) => ws.deserializeAttachment() as { playerId: string; joinedAt: number } | null;
 
 function parseMessage(data: string | ArrayBuffer): Record<string, unknown> | null {
   if (typeof data !== "string" || data.length > MAX_MESSAGE_BYTES) return null;
