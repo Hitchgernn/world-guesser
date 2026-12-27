@@ -160,7 +160,10 @@ export function GameScreen(props: GameScreenProps) {
                 <NameInput
                   label={list ? `Country that starts with ${list.letter}` : "Name of the highlighted country"}
                   placeholder={list ? `Starts with ${list.letter}` : "Type its name"}
-                roundKey={props.roundKey} active={active} feedback={feedback} onGuess={(t) => canGuess && props.onGuessName(t)}
+                roundKey={props.roundKey} active={active} feedback={feedback} onGuess={(t) => {
+                  if (canGuess) props.onGuessName(t);
+                  return canGuess;
+                }}
                 answer={known && countryName(known)} idleText={!turn ? "You are watching" : list ? `${found.length} of ${list.total} found` : "Answer comes soon"}
                 onEnterWhenDone={action?.onClick}
                 />

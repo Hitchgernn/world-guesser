@@ -13,7 +13,8 @@ interface Props {
   answer?: string;
   /** Text shown while the player cannot type. */
   idleText: string;
-  onGuess: (text: string) => void;
+  /** Returns false if the guess could not be sent. */
+  onGuess: (text: string) => boolean;
   /** Enter, after the turn is over. */
   onEnterWhenDone?: () => void;
 }
@@ -25,21 +26,29 @@ interface Props {
 export function NameInput({ roundKey, active, label, placeholder, feedback, answer, idleText, onGuess, onEnterWhenDone }: Props) {
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  /** Guesses still waiting for their result, oldest first. */
+  const sent = useRef<string[]>([]);
 
   useEffect(() => {
     setText("");
+    sent.current = [];
     input.current?.focus({ preventScroll: true });
   }, [roundKey]);
   useEffect(() => {
-    // Keep a misspelled name, so it can be corrected.
-    if (feedback && feedback.result !== "unknown") setText("");
+    // Bring back a misspelled name to correct it, unless the player is already typing the next one.
+    const guess = feedback && sent.current.shift();
+    if (guess && feedback.result === "unknown") setText((now) => now || guess);
     if (feedback) input.current?.focus({ preventScroll: true });
   }, [feedback]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!active) onEnterWhenDone?.();
-    else if (text.trim()) onGuess(text);
+    else if (text.trim()) {
+      sent.current.push(text);
+      if (onGuess(text)) setText("");
+      else sent.current.pop();
+    }
   }
 
   return (
