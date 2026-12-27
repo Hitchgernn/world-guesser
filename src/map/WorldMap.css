@@ -1,0 +1,215 @@
+.wm {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ocean);
+  font-family: var(--font);
+}
+.wm-message {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.wm-message button {
+  min-height: 44px;
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.wm-svg {
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: grab;
+}
+.wm-svg:active {
+  cursor: grabbing;
+}
+.wm-svg[data-pickable] [data-country],
+.wm-svg[data-pickable] [data-shape] {
+  cursor: pointer;
+}
+
+.wm-land {
+  fill: var(--inactive);
+  stroke: #fff;
+  stroke-width: 0.75;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.wm-land[data-hover] {
+  filter: brightness(1.2);
+}
+
+/* Marks differ in outline and icon, not only in color. */
+.wm-land[data-mark] {
+  stroke-width: 2.5;
+}
+.wm-land[data-mark="highlight"] {
+  fill: #fff04a;
+  stroke: var(--ink);
+  stroke-width: 3;
+  animation: wm-glow 1.6s ease-in-out infinite;
+}
+.wm-land[data-mark="correct"] {
+  fill: var(--good);
+}
+.wm-land[data-mark="wrong"] {
+  fill: var(--bad);
+  stroke: var(--ink);
+}
+.wm-land[data-mark="missed"] {
+  fill: var(--gold);
+  stroke: var(--ink);
+  stroke-dasharray: 5 4;
+}
+
+.wm-ring {
+  fill: rgb(255 255 255 / 0.2);
+  stroke: #fff;
+  stroke-width: 2;
+}
+.wm-circle[data-hover] .wm-ring {
+  fill: rgb(255 255 255 / 0.6);
+  stroke: var(--ink);
+}
+.wm-icon {
+  pointer-events: none;
+}
+[data-mark="highlight"] > .wm-ring {
+  fill: rgb(255 240 74 / 0.55);
+  stroke: var(--ink);
+  stroke-width: 3.5;
+}
+[data-mark="correct"] > .wm-ring {
+  fill: var(--good);
+}
+[data-mark="wrong"] > .wm-ring {
+  fill: var(--bad);
+}
+[data-mark="missed"] > .wm-ring {
+  fill: var(--gold);
+  stroke: var(--ink);
+}
+.wm-circle[data-mark="missed"] > .wm-ring {
+  stroke-dasharray: 4 3;
+}
+.wm-glyph {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+[data-mark="missed"] > .wm-glyph {
+  stroke: var(--ink);
+}
+.wm-ping {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  pointer-events: none;
+  animation: wm-ping 1.6s ease-out infinite;
+}
+
+.wm-label {
+  fill: var(--ink);
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-size: 15px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+.wm-tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.wm-controls {
+  position: absolute;
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  gap: 1px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--line);
+}
+.wm-controls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+.wm-controls button:hover {
+  background: var(--card-soft);
+}
+.wm-controls button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -4px;
+  border-radius: var(--radius);
+}
+.wm-controls svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes wm-glow {
+  50% {
+    fill: #fffbb5;
+  }
+}
+@keyframes wm-ping {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wm-land[data-mark="highlight"],
+  .wm-ping {
+    animation: none;
+  }
+  .wm-ping {
+    transform: scale(1.7);
+  }
+}

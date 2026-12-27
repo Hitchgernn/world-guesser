@@ -1,15 +1,49 @@
-import { countriesIn } from "../shared/countries";
+import { useEffect, useState } from "react";
+import { CONTINENTS } from "../shared/countries";
 import type { WorldMapProps } from "../shared/map";
+import { MapView } from "./MapView";
+import { loadWorld, type Shape } from "./world";
+import "./WorldMap.css";
 
-/** Placeholder: a list of buttons. The real map replaces this file. */
-export default function WorldMap({ continents, marks = {}, onPick }: WorldMapProps) {
+export default function WorldMap(props: WorldMapProps) {
+  const [world, setWorld] = useState<Shape[]>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let current = true;
+    loadWorld().then(
+      (shapes) => current && setWorld(shapes),
+      () => current && setFailed(true),
+    );
+    return () => {
+      current = false;
+    };
+  }, [attempt]);
+
+  if (world) {
+    // A new array with the same continents must not reset the map.
+    const chosen = CONTINENTS.filter((c) => props.continents.includes(c));
+    return <MapView {...props} world={world} continentKey={(chosen.length ? chosen : CONTINENTS).join()} />;
+  }
   return (
-    <div data-testid="map" style={{ overflow: "auto", height: "100%" }}>
-      {countriesIn(continents).map((c) => (
-        <button key={c.id} data-country={c.id} data-mark={marks[c.id]} disabled={!onPick} onClick={() => onPick?.(c.id)}>
-          {c.id}
-        </button>
-      ))}
+    <div className="wm wm-message" data-testid="map">
+      {failed ? (
+        <div role="alert">
+          <p>The map could not be loaded.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setFailed(false);
+              setAttempt(attempt + 1);
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      ) : (
+        <p role="status">Loading map…</p>
+      )}
     </div>
   );
 }
