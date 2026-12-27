@@ -4,11 +4,15 @@ import { CheckIcon, EyeIcon, OfflineIcon } from "../icons";
 
 /** Everyone's score. During the reveal also what each player got for this round. */
 export function PlayerChips({ view }: { view: RoomView }) {
-  const results = new Map(view.reveal?.results.map((r) => [r.playerId, r]));
+  const { round, reveal } = view;
+  const gains = new Map(reveal?.results.map((r) => [r.playerId, r.points]));
+  // Sudden death points are not part of the score, so a race needs them here while it runs.
+  if (!reveal && round?.suddenDeath && round.claims)
+    for (const p of view.players) if (p.playing) gains.set(p.id, round.claims.filter((c) => c.playerId === p.id).length);
   return (
     <ul className="chips" aria-label="Players" data-count={view.players.length}>
       {view.players.map((p) => {
-        const result = results.get(p.id);
+        const gain = gains.get(p.id);
         const state = !p.connected ? "disconnected" : !p.playing ? "watching" : p.done && !view.reveal ? "done" : "";
         return (
           <li
@@ -24,10 +28,10 @@ export function PlayerChips({ view }: { view: RoomView }) {
             {p.id === view.you && <span className="sr-only">(you)</span>}
             {state && <span className="sr-only">, {state}, </span>}
             <span className="chip-score">{p.score}</span>
-            {result && (
-              <span className={`chip-gain ${result.points > 0 ? "is-good" : ""}`}>
-                <span aria-hidden="true">{view.round?.suddenDeath ? "" : "+"}{result.points}</span>
-                <span className="sr-only">{plural(result.points, "point")} this round</span>
+            {gain !== undefined && (
+              <span className={`chip-gain ${gain > 0 ? "is-good" : ""}`}>
+                <span aria-hidden="true">{round?.suddenDeath ? "" : "+"}{gain}</span>
+                <span className="sr-only">{plural(gain, "point")} this round</span>
               </span>
             )}
           </li>

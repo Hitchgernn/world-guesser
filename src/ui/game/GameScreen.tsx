@@ -2,9 +2,11 @@ import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
 import WorldMap from "../../map/WorldMap";
 import { countryName, type Continent } from "../../shared/countries";
 import type { MapMark } from "../../shared/map";
+import type { ClaimView } from "../../shared/protocol";
 import { MAX_TRIES, pointsForTry, type GameMode } from "../../shared/rules";
 import { CheckIcon, CloseIcon } from "../icons";
 import { answerText, feedbackText, triesText, type Feedback } from "./feedback";
+import { LetterAnswers } from "./LetterAnswers";
 import { NameInput } from "./NameInput";
 import { useVisibleArea } from "./useVisibleArea";
 
@@ -14,7 +16,7 @@ export const SKIP_GUARD_MS = 400;
 
 /** Keeps the same object while its content is the same, so the map is not drawn again. */
 function useStable<T>(value: T): T {
-  const key = JSON.stringify(value);
+  const key = JSON.stringify(value) ?? "";
   return useMemo(() => value, [key]);
 }
 
@@ -31,6 +33,10 @@ export interface LetterList {
   letter: string;
   total: number;
   answers?: readonly string[];
+  /** Online: who was first to name which country, oldest first. Not set when playing alone. */
+  claims?: readonly ClaimView[];
+  /** This player's id in `claims`. */
+  you?: string;
 }
 
 export interface GameScreenProps {
@@ -87,6 +93,10 @@ export function GameScreen(props: GameScreenProps) {
   for (const id of turn?.wrong ?? []) marks[id] = "wrong";
   for (const id of list?.answers ?? []) marks[id] = "missed";
   for (const id of found) marks[id] = "correct";
+  const claims = list?.claims;
+  const owners = claims && Object.fromEntries(claims.map((c) => [c.countryId, `var(--player-${c.color})`]));
+  for (const c of claims ?? []) marks[c.countryId] = "correct";
+  const progress = !list ? "" : claims ? `${claims.length} of ${list.total}` : `${found.length} of ${list.total}`;
   if (known) marks[known] = correct || (!turn && !!answerId) ? "correct" : "missed";
 
   // Skip and Next share a button: a double click on Next must not skip the new country.
@@ -112,10 +122,10 @@ export function GameScreen(props: GameScreenProps) {
     message = answerText(answerId, mode, turn ? feedback : null);
     tone = "answer";
   } else if (list?.answers && turn) {
-    message = correct ? `All ${list.total} found!` : `${found.length} of ${list.total} found`;
+    message = correct ? `All ${list.total} found!` : claims ? `You got ${found.length} of ${list.total}` : `${progress} found`;
     tone = correct ? "correct" : "summary";
   } else if (feedback) {
-    message = feedbackText(feedback, mode);
+    message = feedbackText(feedback, mode, claims?.find((c) => c.countryId === feedback.countryId)?.name);
     tone = feedback.result;
   }
 
@@ -131,8 +141,8 @@ export function GameScreen(props: GameScreenProps) {
             {/^Round /.test(props.roundLabel) && <span>Round </span>}{props.roundLabel.replace(/^Round /, "")}
           </p>
           <div className="hud-tries">
-            {turn && list ? (
-              <span className="hud-worth">{found.length} of {list.total}<span className="unit"> found</span></span>
+            {list && (turn || claims) ? (
+              <span className="hud-worth">{progress}<span className="unit"> {claims ? "taken" : "found"}</span></span>
             ) : turn ? (
               <>
                 <span className="dots" aria-hidden="true">
@@ -164,7 +174,7 @@ export function GameScreen(props: GameScreenProps) {
                   if (canGuess) props.onGuessName(t);
                   return canGuess;
                 }}
-                answer={known && countryName(known)} idleText={!turn ? "You are watching" : list ? `${found.length} of ${list.total} found` : "Answer comes soon"}
+                answer={known && countryName(known)} idleText={!turn ? "You are watching" : list ? (claims ? `You got ${found.length}` : `${progress} found`) : "Answer comes soon"}
                 onEnterWhenDone={action?.onClick}
                 />
               </div>
@@ -188,7 +198,7 @@ export function GameScreen(props: GameScreenProps) {
         {props.extra}
         <main className="stage-map" aria-label="Map">
           <Map
-            continents={useStable(props.continents)} marks={useStable(marks)}
+            continents={useStable(props.continents)} marks={useStable(marks)} owners={useStable(owners)}
             onPick={active && mode === "find" && canGuess ? props.onPick : undefined}
             focusId={mode === "name" ? promptId : answerId} showNames={!!answerId || !!list?.answers}
           />
@@ -202,16 +212,7 @@ export function GameScreen(props: GameScreenProps) {
               )}
             </div>
           </div>
-          {list?.answers && (
-            <ul className="letter-answers" aria-label={`All countries with ${list.letter}`} tabIndex={0}>
-              {list.answers.map((id) => (
-                <li key={id} className={found.includes(id) ? "is-found" : ""}>
-                  {found.includes(id) && <CheckIcon size={14} />}{countryName(id)}
-                  <span className="sr-only">{found.includes(id) ? ", found" : ", missed"}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+          {list && <LetterAnswers list={list} found={found} />}
         </main>
       </div>
       {props.children}

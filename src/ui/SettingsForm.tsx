@@ -4,6 +4,7 @@ import { questionsFor, ROUND_CHOICES, withMode, type GameMode, type Settings } f
 import { KeyboardIcon, LetterIcon, PinIcon } from "./icons";
 
 export const MODE_LABEL: Record<GameMode, string> = { find: "Find it", name: "Name it", letters: "List it" };
+const RACE_TEXT = "Get a letter and race to type its countries. The first to name one gets it.";
 const MODES: { mode: GameMode; text: string; icon: typeof PinIcon }[] = [
   { mode: "find", text: "Read a country's name, then click it on the map.", icon: PinIcon },
   { mode: "name", text: "See a country light up, then type its name.", icon: KeyboardIcon },
@@ -27,9 +28,11 @@ interface Props {
   /** Leave out to show the settings read-only. The continents may be empty while editing. */
   onChange?: (settings: Settings) => void;
   disabled?: boolean;
+  online?: boolean;
 }
 
-export function SettingsForm({ settings, onChange, disabled }: Props) {
+export function SettingsForm({ settings, onChange, disabled, online }: Props) {
+  const describe = (m: GameMode) => (online && m === "letters" ? RACE_TEXT : MODES.find((x) => x.mode === m)!.text);
   const id = useId();
   const { mode, continents, rounds } = settings;
   const available = countriesIn(continents).length;
@@ -39,7 +42,7 @@ export function SettingsForm({ settings, onChange, disabled }: Props) {
   if (!onChange) {
     return (
       <dl className="settings-view">
-        <div><dt>Game</dt><dd>{MODE_LABEL[mode]}<small>{MODES.find((m) => m.mode === mode)!.text}</small></dd></div>
+        <div><dt>Game</dt><dd>{MODE_LABEL[mode]}<small>{describe(mode)}</small></dd></div>
         <div><dt>Continents</dt><dd>{continentsLabel(continents)}</dd></div>
         <div><dt>Rounds</dt><dd>{roundsPlayed(settings)}</dd></div>
       </dl>
@@ -57,11 +60,11 @@ export function SettingsForm({ settings, onChange, disabled }: Props) {
       <fieldset disabled={disabled}>
         <legend>Game</legend>
         <div className="mode-options">
-          {MODES.map(({ mode: value, text, icon: ModeIcon }) => (
+          {MODES.map(({ mode: value, icon: ModeIcon }) => (
             <label key={value} className="mode-option">
               <input type="radio" name={`${id}-mode`} checked={mode === value} onChange={() => onChange(withMode(settings, value))} />
               <span className="mode-icon"><ModeIcon size={28} /></span>
-              <span><strong>{MODE_LABEL[value]}</strong><small>{text}</small></span>
+              <span><strong>{MODE_LABEL[value]}</strong><small>{describe(value)}</small></span>
             </label>
           ))}
         </div>

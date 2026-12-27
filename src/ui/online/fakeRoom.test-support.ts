@@ -1,5 +1,5 @@
 import { countryName, findCountryByName } from "../../shared/countries";
-import type { ClientMessage, ErrorCode, PlayerView, RevealView, RoomView, ServerMessage } from "../../shared/protocol";
+import type { ClaimView, ClientMessage, ErrorCode, PlayerView, RevealView, RoomView, ServerMessage } from "../../shared/protocol";
 import {
   applyGuess, buildDeck, countriesWith, DEFAULT_SETTINGS, endTurn, leaders, newTurn, REVEAL_MS, ROUND_MS, type Settings, type Turn,
 } from "../../shared/rules";
@@ -48,6 +48,7 @@ export class FakeRoom {
   private endsAt = 0;
   private turn: Turn = newTurn();
   private reveal: RevealView | null = null;
+  private claims: ClaimView[] = [];
   private emit: ((data: string) => void) | null = null;
   private shut: ((code: number) => void) | null = null;
 
@@ -125,8 +126,13 @@ export class FakeRoom {
         return;
       case "guess": {
         if (this.phase !== "playing" || message.round !== this.round) return;
-        const { turn, result } = applyGuess(this.turn, this.answer, message.value, this.settings);
         const guessId = this.settings.mode === "find" ? message.value : findCountryByName(message.value);
+        if (this.claims.some((c) => c.countryId === guessId && c.playerId !== "you")) {
+          this.say({ type: "result", round: this.round, result: "taken", guessId });
+          return;
+        }
+        const { turn, result } = applyGuess(this.turn, this.answer, message.value, this.settings);
+        if (this.settings.mode === "letters" && result === "correct") this.claim("you", guessId!);
         this.turn = turn;
         this.say({ type: "result", round: this.round, result, guessId });
         this.you!.done = turn.done;
@@ -156,10 +162,20 @@ export class FakeRoom {
   private startRound(): void {
     this.round++;
     this.turn = newTurn();
+    this.claims = [];
     this.reveal = null;
     this.phase = "playing";
     this.endsAt = this.now() + ROUND_MS;
     for (const p of this.players) p.done = false;
+    this.send();
+  }
+  private claim(playerId: string, countryId: string): void {
+    const { name, color } = this.players.find((p) => p.id === playerId)!;
+    this.claims.push({ countryId, playerId, name, color });
+  }
+  /** Letters mode: another player names a country first. */
+  otherClaims(playerId: string, countryId: string): void {
+    this.claim(playerId, countryId);
     this.send();
   }
   /** The scripted players finish the round. It ends when you are done too. */
@@ -229,6 +245,7 @@ export class FakeRoom {
               mode === "find" ? { mode, name: countryName(this.answer) }
               : mode === "name" ? { mode, countryId: this.answer }
               : { mode, letter: this.answer, total: this.answers.length },
+            ...(mode === "letters" && { claims: this.claims }),
             endsAt: this.endsAt,
           }
         : null,

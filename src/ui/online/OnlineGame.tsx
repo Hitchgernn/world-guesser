@@ -39,7 +39,7 @@ export function OnlineGame({ client, view, offline, round, feedback, onLeave }: 
       mode={prompt.mode} continents={settings.continents} roundKey={number}
       roundLabel={round.suddenDeath ? `Tiebreak ${number - round.total}` : `Round ${number}/${round.total}`}
       promptName={promptName} promptId={prompt.mode === "name" ? prompt.countryId : undefined}
-      list={prompt.mode === "letters" ? { ...prompt, answers: reveal?.answers } : undefined}
+      list={prompt.mode === "letters" ? { ...prompt, answers: reveal?.answers, claims: round.claims ?? [], you: view.you } : undefined}
       turn={myTurn} answerId={reveal?.countryId ?? undefined} foundId={found?.id} score={me(view)?.score ?? 0} feedback={feedback}
       canGuess={!offline} onPick={guess} onGuessName={guess} onSkip={() => client.send({ type: "skip", round: number })}
       onLeave={() => setLeaving(true)}

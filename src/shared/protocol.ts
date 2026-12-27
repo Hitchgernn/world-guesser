@@ -59,6 +59,7 @@ export interface PlayerView {
   name: string;
   /** Index from 0 to 7 into the UI's player colors. */
   color: number;
+  /** Includes the current round from its reveal on, in the letters mode at once. Without sudden death points. */
   score: number;
   connected: boolean;
   isHost: boolean;
@@ -82,8 +83,18 @@ export interface RoundView {
     | { mode: "find"; name: string }
     | { mode: "name"; countryId: string }
     | { mode: "letters"; letter: string; total: number };
+  /** Letters mode: the countries taken so far, oldest first. Everybody sees them at once. */
+  claims?: ClaimView[];
   /** Server time in ms when the round ends. */
   endsAt: number;
+}
+
+/** A country belongs to the first player who names it. Keeps the name of a player who has left. */
+export interface ClaimView {
+  countryId: string;
+  playerId: string;
+  name: string;
+  color: number;
 }
 
 /** Your own progress in the current round. */
@@ -92,7 +103,7 @@ export interface MyTurnView {
   done: boolean;
   correct: boolean;
   points: number;
-  /** Letters mode: the countries found so far. */
+  /** Letters mode: the countries this player was the first to name. */
   found?: string[];
 }
 

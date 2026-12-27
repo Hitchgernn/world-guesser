@@ -109,10 +109,11 @@ export const pointsForTry = (wrongSoFar: number): number => Math.max(0, MAX_TRIE
  * - "unknown": not a country name (name mode), or not a country in play. Costs no try.
  * - "repeat": already guessed. Costs no try.
  * - "other-letter" / "other-continent": letters mode, a country that does not count this round.
+ * - "taken": letters mode online, another player was first.
  * - "ignored": the turn is already over.
  */
 export type GuessResult =
-  | "correct" | "wrong" | "unknown" | "repeat" | "other-letter" | "other-continent" | "ignored";
+  | "correct" | "wrong" | "unknown" | "repeat" | "other-letter" | "other-continent" | "taken" | "ignored";
 
 /** `value` is a country id in find mode and typed text in the other modes. Does not change `turn`. */
 export function applyGuess(

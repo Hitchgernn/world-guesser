@@ -22,7 +22,7 @@ export const inSentence = (id: string): string => {
 export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
 export const triesText = (n: number): string => (n === 1 ? "1 try left" : `${n || "No"} tries left`);
 
-export function feedbackText(feedback: Feedback, mode: GameMode): string {
+export function feedbackText(feedback: Feedback, mode: GameMode, claimedBy?: string): string {
   const id = feedback.countryId;
   if (mode === "letters" && id && feedback.result === "correct") return `${countryName(id)}! ${feedback.points} found`;
   switch (feedback.result) {
@@ -32,6 +32,8 @@ export function feedbackText(feedback: Feedback, mode: GameMode): string {
       return `That's ${feedback.countryId ? inSentence(feedback.countryId) : "wrong"}. ${triesText(feedback.triesLeft)}`;
     case "repeat":
       return mode === "letters" && id ? `You already have ${inSentence(id)}` : "Already tried. No try used";
+    case "taken":
+      return `${id ? countryName(id) : "That one"} already taken${claimedBy ? ` by ${claimedBy}` : ""}`;
     case "other-letter":
       return id ? `${countryName(id)} starts with ${lettersOf(getCountry(id)!).join(" or ")}` : "Wrong letter";
     case "other-continent":

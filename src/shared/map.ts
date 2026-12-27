@@ -9,6 +9,11 @@ export interface WorldMapProps {
   continents: readonly Continent[];
   /** Country id to mark. "highlight" is the country to name in name mode. */
   marks?: Readonly<Record<string, MapMark>>;
+  /**
+   * CSS colors for marked countries that belong to a player. When set, even if empty, all other
+   * countries turn pale so that these stand out.
+   */
+  owners?: Readonly<Record<string, string>>;
   /** Called with a country id. Leave out to make the map view-only (zoom and pan still work). */
   onPick?: (countryId: string) => void;
   /** Move the view so this country is clearly visible. Return to the full frame when unset. */

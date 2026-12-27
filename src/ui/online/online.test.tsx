@@ -208,6 +208,29 @@ describe("online game", () => {
     expect(screen.getByText("This is France")).toBeTruthy();
   });
 
+  it("list mode is a race: shows who took which country", async () => {
+    const { room, play } = await enter({ settings: { mode: "letters", continents: ["Asia"], rounds: 3 }, deck: ["T", "I", "S"] });
+    play(() => room.start());
+    const write = (text: string) => {
+      fireEvent.change(screen.getByRole("textbox"), { target: { value: text } });
+      fireEvent.submit(screen.getByRole("textbox"));
+    };
+    const taken = () => within(screen.getByRole("list", { name: /taken so far/ })).getAllByRole("listitem").map((li) => li.textContent);
+    play(() => room.otherClaims("p1", "THA"));
+    expect(taken()).toEqual(["ThailandBen"]);
+    write("Thailand");
+    expect(screen.getByText("Thailand already taken by Ben")).toBeTruthy();
+    write("Taiwan");
+    expect(taken()).toEqual(["TaiwanYou", "ThailandBen"]);
+    expect(map.props).toMatchObject({
+      marks: { THA: "correct", TWN: "correct" }, owners: { THA: "var(--player-1)", TWN: "var(--player-0)" }, showNames: false,
+    });
+    expect(screen.queryByText("Tajikistan")).toBeNull();
+    play(() => room.timeUp());
+    expect(within(screen.getByRole("list", { name: /All countries/ })).getAllByRole("listitem")).toHaveLength(6);
+    expect(map.props.marks!.TJK).toBe("missed");
+  });
+
   it("lets a player who is out watch sudden death", async () => {
     const { room, play } = await enter({
       deck, rounds: 1, youAreHost: false, others: [{ name: "Ben", points: [3, 1] }, { name: "Cleo", points: [3, 1] }],

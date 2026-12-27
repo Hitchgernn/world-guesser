@@ -1,5 +1,5 @@
 import { countriesIn, countryName, findCountryByName } from "../shared/countries";
-import type { ErrorCode, Phase, RoomInfoResponse, RoomView, RoundView, ServerMessage } from "../shared/protocol";
+import type { ClaimView, ErrorCode, Phase, RoomInfoResponse, RoomView, RoundView, ServerMessage } from "../shared/protocol";
 import {
   applyGuess,
   buildDeck,
@@ -51,6 +51,8 @@ export interface Round {
   endsAt: number;
   /** By player id. Players without a turn only watch. */
   turns: Record<string, Turn>;
+  /** Letters mode only: who was first to name each country. */
+  claims?: ClaimView[];
 }
 
 export interface RoomState {
@@ -153,6 +155,7 @@ export const roomInfo = (state: RoomState): RoomInfoResponse => ({
 /** What one player may see. The answer is only in the reveal, or in the prompt of name mode. */
 export function viewFor(state: RoomState, playerId: string, now: number): RoomView {
   const { round, phase, settings } = state;
+  const liveScore = settings.mode === "letters" && phase === "playing" && !state.suddenDeath;
   return {
     code: state.code,
     phase,
@@ -162,7 +165,7 @@ export function viewFor(state: RoomState, playerId: string, now: number): RoomVi
       id,
       name,
       color,
-      score,
+      score: score + (liveScore ? (round?.turns[id]?.points ?? 0) : 0),
       connected,
       isHost: id === state.hostId,
       done: round?.turns[id]?.done ?? false,
@@ -173,6 +176,7 @@ export function viewFor(state: RoomState, playerId: string, now: number): RoomVi
       total: state.deck.length,
       suddenDeath: state.suddenDeath !== null,
       prompt: promptFor(round.answerId, settings),
+      ...(settings.mode === "letters" && { claims: round.claims ?? [] }),
       endsAt: round.endsAt,
     },
     myTurn: round?.turns[playerId] ?? null,
@@ -273,9 +277,17 @@ function handle(state: RoomState, event: RoomEvent, ctx: Context): Outcome {
         round.turns[player.id] = endTurn(turn);
         return CHANGED;
       }
-      const guess = applyGuess(turn, round.answerId, event.value, settings);
-      round.turns[player.id] = guess.turn;
+      let guess = applyGuess(turn, round.answerId, event.value, settings);
       const guessId = guess.result === "ignored" ? undefined : resolveGuess(event.value, settings);
+      if (settings.mode === "letters" && guess.result === "correct") {
+        const claims = (round.claims ??= []);
+        if (claims.some((c) => c.countryId === guessId)) guess = { turn, result: "taken" };
+        else claims.push({ countryId: guessId!, playerId: player.id, name: player.name, color: player.color });
+      }
+      round.turns[player.id] = guess.turn;
+      // Nothing is left to name.
+      if (round.claims?.length === answersFor(round.answerId, settings).length)
+        for (const [id, t] of Object.entries(round.turns)) round.turns[id] = endTurn(t);
       return {
         changed: guess.turn !== turn,
         result: { type: "result", round: round.number, result: guess.result, ...(guessId && { guessId }) },

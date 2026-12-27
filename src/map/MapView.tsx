@@ -25,7 +25,7 @@ interface Props extends WorldMapProps {
   continentKey: string;
 }
 
-export function MapView({ world, continentKey, marks = NO_MARKS, onPick, focusId, showNames = false }: Props) {
+export function MapView({ world, continentKey, marks = NO_MARKS, owners, onPick, focusId, showNames = false }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const size = useSize(rootRef);
   const geometry = useMemo(
@@ -35,7 +35,7 @@ export function MapView({ world, continentKey, marks = NO_MARKS, onPick, focusId
   return (
     <div ref={rootRef} className="wm" data-testid="map">
       {size && (
-        <MapCanvas geometry={geometry} size={size} {...{ marks, onPick, focusId, showNames }} />
+        <MapCanvas geometry={geometry} size={size} {...{ marks, owners, onPick, focusId, showNames }} />
       )}
     </div>
   );
@@ -61,12 +61,13 @@ interface CanvasProps {
   geometry: MapGeometry;
   size: Size;
   marks: Readonly<Record<string, MapMark>>;
+  owners?: Readonly<Record<string, string>>;
   onPick?: (countryId: string) => void;
   focusId?: string;
   showNames: boolean;
 }
 
-function MapCanvas({ geometry, size, marks, onPick, focusId, showNames }: CanvasProps) {
+function MapCanvas({ geometry, size, marks, owners, onPick, focusId, showNames }: CanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const landRef = useRef<SVGGElement>(null);
   const overlayRef = useRef<SVGGElement>(null);
@@ -207,6 +208,7 @@ function MapCanvas({ geometry, size, marks, onPick, focusId, showNames }: Canvas
         ref={svgRef}
         className="wm-svg"
         data-pickable={onPick ? "" : undefined}
+        data-pale={owners ? "" : undefined}
         width={size.width}
         height={size.height}
         role="img"
@@ -232,6 +234,7 @@ function MapCanvas({ geometry, size, marks, onPick, focusId, showNames }: Canvas
               key={shape.id}
               shape={shape}
               mark={shape.playable ? marks[shape.id] : undefined}
+              owner={owners?.[shape.id]}
               circled={circles.has(shape.id)}
             />
           ))}
@@ -252,7 +255,7 @@ function MapCanvas({ geometry, size, marks, onPick, focusId, showNames }: Canvas
                 data-mark={mark}
               >
                 {circled && mark === "highlight" && <circle className="wm-ping" r={CIRCLE_RADIUS + 2} />}
-                <circle className="wm-ring" r={circled ? CIRCLE_RADIUS : 9} />
+                <circle className="wm-ring" r={circled ? CIRCLE_RADIUS : 9} style={{ fill: owners?.[place.id] }} />
                 {icon && <path className="wm-glyph" d={icon} />}
               </g>
             );
@@ -284,14 +287,16 @@ function MapCanvas({ geometry, size, marks, onPick, focusId, showNames }: Canvas
   );
 }
 
-const Land = memo(function Land({ shape, mark, circled }: { shape: MapShape; mark?: MapMark; circled: boolean }) {
+const Land = memo(function Land(
+  { shape, mark, owner, circled }: { shape: MapShape; mark?: MapMark; owner?: string; circled: boolean },
+) {
   const { id, d, color, playable } = shape;
   if (!playable) return <path className="wm-land" d={d} />;
   return (
     <path
       className="wm-land"
       d={d}
-      style={{ fill: mark ? undefined : `var(--land-${color! + 1})` }}
+      style={{ fill: mark ? owner : `var(--land-${color! + 1})` }}
       data-shape={id}
       data-country={circled ? undefined : id}
       data-mark={mark}

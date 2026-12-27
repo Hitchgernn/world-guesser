@@ -47,7 +47,7 @@ export function Lobby({ client, view, offline, error, onLeave, onDone }: Props) 
           ) : (
             <>
               <h2>This game</h2>
-              <SettingsForm settings={view.settings} />
+              <SettingsForm settings={view.settings} online />
               <p className="waiting" role="status">Waiting for the host to start.</p>
             </>
           )}
@@ -78,7 +78,7 @@ function HostSettings({ view, client, offline, error, reasonId, again }: HostPro
   const reason = startBlocker(view, offline) ?? (complete ? null : "Choose at least one continent.");
   return (
     <>
-      <SettingsForm settings={settings} onChange={change} disabled={offline} />
+      <SettingsForm settings={settings} onChange={change} disabled={offline} online />
       {error && <p className="field-error" role="alert">{error}</p>}
       <div>
         <button

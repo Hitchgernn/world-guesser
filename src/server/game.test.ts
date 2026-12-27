@@ -550,30 +550,50 @@ describe("letters mode", () => {
     start();
   });
 
-  it("gives more points to who finds more, and keeps lists secret until the reveal", () => {
+  it("gives a country to the first who names it, and shows that to everybody at once", () => {
     expect(state.round!.endsAt).toBe(now + LETTERS_ROUND_MS);
     const [first, second] = names() as [string, string];
-    guess("a", first);
-    guess("a", second);
-    guess("b", first);
-    expect(view("a")).toMatchObject({ myTurn: { points: 2 }, reveal: null, round: { prompt: { mode: "letters", total: names().length } } });
-    expect(view("b").myTurn!.found).toHaveLength(1);
-    expect(view("c").players.map((p) => p.score)).toEqual([0, 0, 0]);
-    expect(JSON.stringify(view("c"))).not.toMatch(/found|"[A-Z]{3}"/);
+    expect(guess("a", first).result).toMatchObject({ result: "correct" });
+    const taken = state;
+    expect(guess("b", first).result).toMatchObject({ result: "taken", guessId: view("c").round!.claims![0]!.countryId });
+    expect(state).toBe(taken);
+    expect(guess("a", first).result).toMatchObject({ result: "repeat" });
+    guess("b", second);
+    for (const id of ["a", "b", "c"]) {
+      expect(view(id).round!.claims).toMatchObject([
+        { playerId: "a", name: "a", color: 0 }, { playerId: "b", name: "b", color: 1 },
+      ]);
+      expect(view(id).players.map((p) => p.score)).toEqual([1, 1, 0]);
+      expect(view(id).reveal).toBeNull();
+    }
     wait(LETTERS_ROUND_MS);
-    const { reveal } = view("c");
+    const { reveal, players } = view("c");
     expect(reveal).toMatchObject({ countryId: null, endsAt: now + LETTERS_REVEAL_MS });
     expect(reveal!.answers).toHaveLength(names().length);
-    expect(view("c").players.map((p) => p.score)).toEqual([2, 1, 0]);
+    expect(players.map((p) => p.score)).toEqual([1, 1, 0]);
   });
 
-  it("ends early when everybody is done, and settles a tie with a short round on a new letter", () => {
+  it("ends the round when everything is taken, also by a player who has left", () => {
+    const [first, ...rest] = names() as [string, ...string[]];
+    guess("b", first);
+    leave("b");
+    expect(guess("a", first).result).toMatchObject({ result: "taken" });
+    rest.forEach((name, i) => {
+      expect(state.phase).toBe("playing");
+      guess(i % 2 ? "a" : "c", name);
+    });
+    expect(state.phase).toBe("reveal");
+    expect(view("a").round!.claims![0]).toMatchObject({ name: "b" });
+  });
+
+  it("settles a tie with a short race on a new letter", () => {
     const asked = new Set<string>();
     for (let i = 1; i <= 3; i++) {
       asked.add(state.round!.answerId);
-      for (const name of names()) for (const id of ["a", "b"]) guess(id, name);
-      expect(state.phase).toBe("playing");
-      skip("c");
+      const [first, second] = names() as [string, string];
+      guess("a", first);
+      guess("b", second);
+      for (const id of ["a", "b", "c"]) if (state.phase === "playing") skip(id);
       expect(state.phase).toBe("reveal");
       wait(LETTERS_REVEAL_MS);
     }
@@ -581,6 +601,7 @@ describe("letters mode", () => {
     expect(asked).not.toContain(state.round!.answerId);
     expect(state.round!.endsAt).toBe(now + ROUND_MS);
     guess("b", names()[0]!);
+    expect(view("c").players.map((p) => p.score)).toEqual([3, 3, 0]);
     wait(ROUND_MS);
     wait(LETTERS_REVEAL_MS);
     expect(state).toMatchObject({ phase: "finished", champions: ["b"] });

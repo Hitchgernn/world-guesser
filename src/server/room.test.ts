@@ -3,7 +3,7 @@ import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { countriesIn, countryName, COUNTRIES } from "../shared/countries";
 import { ROOM_CODE_PATTERN, type ClientMessage, type RoomView, type ServerMessage } from "../shared/protocol";
-import { REVEAL_MS, ROUND_MS } from "../shared/rules";
+import { countriesWith, REVEAL_MS, ROUND_MS } from "../shared/rules";
 import { EMPTY_ROOM_MS, RETURN_MS } from "./game";
 import { IDLE_CHECK_MS, MAX_WAITING_SOCKETS, SILENT_MS, type Room } from "./room";
 
@@ -264,6 +264,32 @@ describe("a game", () => {
     const before = b.raw.length;
     a.guess(countriesIn(a.view.settings.continents).find((c) => c.id !== answer)!.id);
     await a.until((v) => v.myTurn!.wrong.length === 1);
+    b.send("ping");
+    await vi.waitFor(() => expect(b.raw.at(-1)).toBe("pong"), { interval: 5 });
+    expect(b.raw).toHaveLength(before + 1);
+  });
+
+  it("letters mode: shows a taken country to all, but not a wrong guess", async () => {
+    const code = await createRoom();
+    const a = await Client.join(code, "Ann");
+    const b = await Client.join(code, "Bob");
+    a.send({ type: "settings", settings: { mode: "letters", continents: ["Asia"], rounds: 3 } });
+    a.send({ type: "start" });
+    await b.until((v) => v.phase === "playing");
+    const { prompt } = b.view.round!;
+    if (prompt.mode !== "letters") throw new Error("wrong mode");
+    const [first] = countriesWith(prompt.letter, ["Asia"]);
+    // Both at the same moment: exactly one gets it.
+    await a.until((v) => v.phase === "playing");
+    a.guess(first!.name);
+    b.guess(first!.name);
+    for (const c of [a, b]) await c.until((v) => v.round!.claims!.length === 1);
+    await vi.waitFor(() => expect([...a.results, ...b.results].map((r) => r.result).sort()).toEqual(["correct", "taken"]));
+    expect(a.view.round!.claims).toEqual(b.view.round!.claims);
+
+    const before = b.raw.length;
+    a.guess("Atlantis");
+    await vi.waitFor(() => expect(a.results.at(-1)!.result).toBe("unknown"), { interval: 5 });
     b.send("ping");
     await vi.waitFor(() => expect(b.raw.at(-1)).toBe("pong"), { interval: 5 });
     expect(b.raw).toHaveLength(before + 1);

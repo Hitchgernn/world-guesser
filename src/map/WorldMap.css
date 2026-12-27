@@ -41,6 +41,19 @@
   cursor: pointer;
 }
 
+/* Players' colors need a quiet background. */
+.wm-svg[data-pale] {
+  --land-1: #f3e6c8;
+  --land-2: #e6d9b8;
+  --land-3: #ece6d3;
+  --land-4: #f7efdc;
+  --land-5: #dfd6bf;
+  --land-6: #efe0c4;
+}
+.wm-svg[data-pale] .wm-land:not([data-mark]) {
+  stroke: #a99f86;
+}
+
 .wm-land {
   fill: var(--inactive);
   stroke: #fff;
