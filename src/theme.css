@@ -1,0 +1,50 @@
+/* Shared look: bright sky-blue ocean, flat bold countries, white cards. */
+:root {
+  --ocean: #35c4ea;
+  --ocean-deep: #0a7ea4;
+  --ink: #0b2530;
+  --ink-soft: #46616d;
+  --card: #ffffff;
+  --card-soft: #eef8fc;
+  --line: #cfe6ee;
+  --inactive: #bcc7cb;
+  --good: #1f8a3b;
+  --bad: #c8102e;
+  --gold: #ffb400;
+  --focus: #0b2530;
+  --radius: 14px;
+  --font: "Figtree Variable", system-ui, sans-serif;
+
+  /* Country fill colors. */
+  --land-1: #ff9b05;
+  --land-2: #339900;
+  --land-3: #cc6600;
+  --land-4: #006666;
+  --land-5: #cc0033;
+  --land-6: #663333;
+
+  /* Player colors, by PlayerView.color. White text is readable on all of them. */
+  --player-0: #c8102e;
+  --player-1: #0a6ebd;
+  --player-2: #1f7a34;
+  --player-3: #8a3ab9;
+  --player-4: #b45309;
+  --player-5: #0f766e;
+  --player-6: #be185d;
+  --player-7: #4b5563;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--ocean);
+  color: var(--ink);
+  font-family: var(--font);
+}
