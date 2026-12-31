@@ -46,7 +46,8 @@ export function OnlineGame({ client, view, offline, round, feedback, onLeave }: 
       waitingText={
         reveal ? <NextIn endsAt={reveal.endsAt} now={client.serverNow} /> : myTurn ? "Waiting for others" : "Watching"
       }
-      timer={reveal ? undefined : <Countdown endsAt={round.endsAt} now={client.serverNow} max={roundMs(prompt.mode, round.suddenDeath) / 1000} />}
+      suddenDeath={round.suddenDeath} rivalsDone={contenders.filter((p) => p.done && p.id !== view.you).length}
+      timer={reveal ? undefined : <Countdown endsAt={round.endsAt} now={client.serverNow} max={roundMs(prompt.mode, round.suddenDeath) / 1000} tense={round.suddenDeath} />}
       extra={
         <div className="under-hud">
           {round.suddenDeath && (

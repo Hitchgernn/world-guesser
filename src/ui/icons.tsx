@@ -26,6 +26,12 @@ export const KeyboardIcon = (p: Props) => (
 export const LetterIcon = (p: Props) => (
   <Icon {...p}><path d="M3 18L8 6l5 12M4.8 14h6.4M17 7h4M17 12h4M17 17h4" /></Icon>
 );
+export const MusicIcon = (p: Props) => (
+  <Icon {...p}><circle cx="7" cy="17.5" r="2.7" /><circle cx="17" cy="15.5" r="2.7" /><path d="M9.7 17.5V6l10-2v11.5" /></Icon>
+);
+const SPEAKER = "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z";
+export const SoundIcon = (p: Props) => <Icon {...p}><path d={SPEAKER} /><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /></Icon>;
+export const SoundOffIcon = (p: Props) => <Icon {...p}><path d={SPEAKER} /><path d="M16 9.5l5 5M21 9.5l-5 5" /></Icon>;
 export const LinkIcon = (p: Props) => (
   <Icon {...p}><path d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12.5 5.8M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7l1.1-1.1" /></Icon>
 );

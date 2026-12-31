@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import Home from "./Home";
 import { JoinPage } from "./JoinForm";
 import RoomPage from "./online/RoomPage";
+import { listenForGestures } from "./sound/sound";
 import { parseRoute, usePath } from "./router";
 import SoloPage from "./solo/SoloPage";
 import "./ui.css";
@@ -10,6 +11,7 @@ import "./game/game.css";
 export default function App() {
   const path = usePath();
   const route = parseRoute(path);
+  useEffect(() => listenForGestures(), []);
 
   // After a page change, start reading from the new heading unless something took the focus.
   const first = useRef(path);

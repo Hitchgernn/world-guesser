@@ -27,6 +27,14 @@ export function loadNickname(): string {
 }
 export const saveNickname = (name: string): void => write(local, "wg:name", cleanName(name));
 
+export const SOUND_LEVELS = ["all", "effects", "off"] as const;
+export type SoundLevel = (typeof SOUND_LEVELS)[number];
+export function loadSound(): SoundLevel {
+  const saved = read(local, "wg:sound");
+  return SOUND_LEVELS.find((level) => level === saved) ?? "all";
+}
+export const saveSound = (level: SoundLevel): void => write(local, "wg:sound", level);
+
 export const loadSoloSettings = (): Settings => parseSettings(read(local, "wg:solo")) ?? DEFAULT_SETTINGS;
 export const saveSoloSettings = (settings: Settings): void => write(local, "wg:solo", settings);
 

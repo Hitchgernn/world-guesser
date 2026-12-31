@@ -4,6 +4,7 @@ import { countriesWith, type Settings } from "../../shared/rules";
 import { ConfirmDialog } from "../Dialog";
 import { GameScreen } from "../game/GameScreen";
 import { useLeaveGuard } from "../router";
+import { play } from "../sound/sound";
 import { loadBest } from "../storage";
 import { currentQuestion, currentTurn, soloReducer, startSolo, summarize } from "./solo";
 import { SoloResult } from "./SoloResult";
@@ -56,6 +57,10 @@ export function SoloGame({ settings, onPlayAgain, onSettings }: Props) {
   }, [enterIsNext, next]);
 
   const summary = summarize(state);
+  const good = summary.score >= summary.max / 2;
+  useEffect(() => {
+    if (phase === "finished") play(good ? "victory" : "finish");
+  }, [phase, good]);
   if (phase === "finished") {
     return (
       <SoloResult settings={settings} summary={summary} bestBefore={bestBefore} onPlayAgain={onPlayAgain} onSettings={onSettings} />

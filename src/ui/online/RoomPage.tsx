@@ -1,7 +1,8 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { JoinForm } from "../JoinForm";
 import { Page } from "../Page";
 import { currentPath, navigate, up } from "../router";
+import { play } from "../sound/sound";
 import { dropSeat, loadSeat, takeSeat, type Seat } from "../storage";
 import { EndScreen } from "./EndScreen";
 import { Lobby } from "./Lobby";
@@ -66,6 +67,13 @@ function Room({ code, seat, onFailed }: { code: string; seat: Seat; onFailed: (e
   useEffect(() => {
     if (phase !== "finished") setEditing(false);
   }, [phase]);
+  const won = !!view?.champions.includes(view.you);
+  const lastPhase = useRef(phase);
+  useEffect(() => {
+    // Not when coming back to a game that was already over.
+    if (phase === "finished" && lastPhase.current && lastPhase.current !== phase) play(won ? "victory" : "finish");
+    lastPhase.current = phase;
+  }, [phase, won]);
 
   const leave = () => up("/");
 

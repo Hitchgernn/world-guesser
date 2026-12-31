@@ -5,6 +5,8 @@ import type { MapMark } from "../../shared/map";
 import type { ClaimView } from "../../shared/protocol";
 import { MAX_TRIES, pointsForTry, type GameMode } from "../../shared/rules";
 import { CheckIcon, CloseIcon } from "../icons";
+import { SoundButton } from "../sound/SoundButton";
+import { useGameSounds } from "../sound/useGameSounds";
 import { answerText, feedbackText, triesText, type Feedback } from "./feedback";
 import { LetterAnswers } from "./LetterAnswers";
 import { NameInput } from "./NameInput";
@@ -71,6 +73,9 @@ export interface GameScreenProps {
   /** Text in the place of Skip when there is nothing to press. */
   waitingText?: ReactNode;
   timer?: ReactNode;
+  suddenDeath?: boolean;
+  /** Online: how many other players have finished this round. */
+  rivalsDone?: number;
   /** A line under the bar: sudden death, player chips. */
   extra?: ReactNode;
   /** Shown above the feedback, over the map. */
@@ -87,6 +92,11 @@ export function GameScreen(props: GameScreenProps) {
   const known = answerId ?? (correct ? (promptId ?? foundId) : undefined);
   const triesLeft = MAX_TRIES - (turn?.wrong.length ?? 0);
   const worth = turn ? (turn.done ? turn.points : pointsForTry(turn.wrong.length)) : 0;
+
+  useGameSounds({
+    roundKey: props.roundKey, suddenDeath: !!props.suddenDeath, feedback, ended: !!answerId || !!list?.answers,
+    points: turn && turn.points, claims: list?.claims, you: list?.you, rivalsDone: props.rivalsDone,
+  });
 
   const marks: Record<string, MapMark> = {};
   if (promptId) marks[promptId] = "highlight";
@@ -202,6 +212,7 @@ export function GameScreen(props: GameScreenProps) {
             onPick={active && mode === "find" && canGuess ? props.onPick : undefined}
             focusId={mode === "name" ? promptId : answerId} showNames={!!answerId || !!list?.answers}
           />
+          <SoundButton />
           <div className="toasts">
             {props.banner}
             <div aria-live="polite" role="status">
