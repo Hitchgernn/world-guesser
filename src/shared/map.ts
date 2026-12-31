@@ -20,4 +20,6 @@ export interface WorldMapProps {
   focusId?: string;
   /** Show country names on hover. Only used when the answer is no longer secret. */
   showNames?: boolean;
+  /** Called once the map is on the screen. */
+  onReady?: () => void;
 }

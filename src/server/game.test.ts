@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { COUNTRIES, countriesIn, countryName } from "../shared/countries";
-import { countriesWith, LETTERS_REVEAL_MS, LETTERS_ROUND_MS, MAX_SUDDEN_DEATH_ROUNDS, REVEAL_MS, ROUND_MS, type Settings } from "../shared/rules";
+import { countriesWith, LETTERS_REVEAL_MS, MAX_SUDDEN_DEATH_ROUNDS, REVEAL_MS, type Settings } from "../shared/rules";
 import {
   cleanName,
   createRoom,
   EMPTY_ROOM_MS,
   isAbandoned,
   KEEP_SEAT_MS,
+  MAP_MS,
   nextDeadline,
   RETURN_MS,
   step,
@@ -14,6 +15,9 @@ import {
   type RoomEvent,
   type RoomState,
 } from "./game";
+
+const ROUND_MS = 30_000;
+const LETTERS_ROUND_MS = 60_000;
 
 const token = (id: string) => `token-of-player-${id}`;
 const EUROPE: Settings = { mode: "find", continents: ["Europe"], rounds: 10 };
@@ -199,7 +203,7 @@ describe("starting", () => {
     expect(state.players.map((p) => p.id)).toEqual(["a", "c"]);
     expect(view("a")).toMatchObject({
       phase: "playing",
-      round: { number: 1, total: 10, suddenDeath: false, endsAt: now + ROUND_MS },
+      round: { number: 1, total: 10, suddenDeath: false, endsAt: now + ROUND_MS + MAP_MS },
       myTurn: { wrong: [], done: false },
       reveal: null,
     });
@@ -243,7 +247,7 @@ describe("rounds", () => {
     const answer = state.round!.answerId;
     expect(guess("a", answer, 2).result).toBeUndefined();
     expect(skip("a", 0).state.round!.turns.a!.done).toBe(false);
-    now += ROUND_MS;
+    now += ROUND_MS + MAP_MS;
     expect(guess("a", answer).result).toBeUndefined();
     expect(state.phase).toBe("reveal");
     expect(player("a").score).toBe(0);
@@ -251,7 +255,7 @@ describe("rounds", () => {
 
   it("ends at the deadline, not before, and a second tick does nothing", () => {
     score("a", 3);
-    wait(ROUND_MS - 1);
+    wait(ROUND_MS + MAP_MS - 1);
     expect(state.phase).toBe("playing");
     wait(1);
     expect(state.phase).toBe("reveal");
@@ -503,7 +507,7 @@ describe("an empty room", () => {
     disconnect("a");
     disconnect("b");
     expect(state.phase).toBe("playing");
-    wait(ROUND_MS);
+    wait(ROUND_MS + MAP_MS);
     expect(state.phase).toBe("reveal");
     wait(REVEAL_MS);
     expect(state).toMatchObject({ paused: true, round: { number: 1 } });
@@ -520,14 +524,14 @@ describe("an empty room", () => {
     disconnect("b");
     wait(5_000);
     join("a");
-    expect(state).toMatchObject({ phase: "playing", round: { number: 1, endsAt: now - 5_000 + ROUND_MS } });
+    expect(state).toMatchObject({ phase: "playing", round: { number: 1, endsAt: now - 5_000 + ROUND_MS + MAP_MS } });
   });
 
   it("is abandoned 10 minutes after the last player went", () => {
     const left = now;
     disconnect("a");
     disconnect("b");
-    wait(ROUND_MS);
+    wait(ROUND_MS + MAP_MS);
     wait(REVEAL_MS);
     expect(nextDeadline(state)).toBe(left + EMPTY_ROOM_MS);
     expect(isAbandoned(state, left + EMPTY_ROOM_MS - 1)).toBe(false);
@@ -551,7 +555,7 @@ describe("letters mode", () => {
   });
 
   it("gives a country to the first who names it, and shows that to everybody at once", () => {
-    expect(state.round!.endsAt).toBe(now + LETTERS_ROUND_MS);
+    expect(state.round!.endsAt).toBe(now + LETTERS_ROUND_MS + MAP_MS);
     const [first, second] = names() as [string, string];
     expect(guess("a", first).result).toMatchObject({ result: "correct" });
     const taken = state;
@@ -566,7 +570,7 @@ describe("letters mode", () => {
       expect(view(id).players.map((p) => p.score)).toEqual([1, 1, 0]);
       expect(view(id).reveal).toBeNull();
     }
-    wait(LETTERS_ROUND_MS);
+    wait(LETTERS_ROUND_MS + MAP_MS);
     const { reveal, players } = view("c");
     expect(reveal).toMatchObject({ countryId: null, endsAt: now + LETTERS_REVEAL_MS });
     expect(reveal!.answers).toHaveLength(names().length);
@@ -584,6 +588,24 @@ describe("letters mode", () => {
     });
     expect(state.phase).toBe("reveal");
     expect(view("a").round!.claims![0]).toMatchObject({ name: "b" });
+  });
+
+  it("uses the time the host has chosen, but at most 30 seconds for a tiebreak", () => {
+    for (const id of ["a", "b", "c"]) leave(id);
+    joinAll("a", "b");
+    configure("a", { mode: "letters", continents: ["Asia"], rounds: 3, seconds: 120 });
+    start();
+    for (let i = 1; i <= 3; i++) {
+      const time = 120_000 + (i === 1 ? MAP_MS : 0);
+      expect(state.round!.endsAt).toBe(now + time);
+      wait(time - 1);
+      expect(state.phase).toBe("playing");
+      wait(1);
+      expect(state.phase).toBe("reveal");
+      wait(LETTERS_REVEAL_MS);
+    }
+    expect(state.suddenDeath).not.toBeNull();
+    expect(state.round!.endsAt).toBe(now + 30_000);
   });
 
   it("settles a tie with a short race on a new letter", () => {

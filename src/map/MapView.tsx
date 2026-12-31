@@ -25,7 +25,7 @@ interface Props extends WorldMapProps {
   continentKey: string;
 }
 
-export function MapView({ world, continentKey, marks = NO_MARKS, owners, onPick, focusId, showNames = false }: Props) {
+export function MapView({ world, continentKey, marks = NO_MARKS, owners, onPick, focusId, showNames = false, onReady }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const size = useSize(rootRef);
   const geometry = useMemo(
@@ -35,7 +35,7 @@ export function MapView({ world, continentKey, marks = NO_MARKS, owners, onPick,
   return (
     <div ref={rootRef} className="wm" data-testid="map">
       {size && (
-        <MapCanvas geometry={geometry} size={size} {...{ marks, owners, onPick, focusId, showNames }} />
+        <MapCanvas geometry={geometry} size={size} {...{ marks, owners, onPick, focusId, showNames, onReady }} />
       )}
     </div>
   );
@@ -65,9 +65,11 @@ interface CanvasProps {
   onPick?: (countryId: string) => void;
   focusId?: string;
   showNames: boolean;
+  onReady?: () => void;
 }
 
-function MapCanvas({ geometry, size, marks, owners, onPick, focusId, showNames }: CanvasProps) {
+function MapCanvas({ geometry, size, marks, owners, onPick, focusId, showNames, onReady }: CanvasProps) {
+  useEffect(() => onReady?.(), []);
   const svgRef = useRef<SVGSVGElement>(null);
   const landRef = useRef<SVGGElement>(null);
   const overlayRef = useRef<SVGGElement>(null);

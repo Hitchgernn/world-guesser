@@ -1,6 +1,8 @@
 import { useId } from "react";
 import { CONTINENTS, countriesIn, type Continent } from "../shared/countries";
-import { questionsFor, ROUND_CHOICES, withMode, type GameMode, type Settings } from "../shared/rules";
+import {
+  DEFAULT_SECONDS, questionsFor, ROUND_CHOICES, TIME_CHOICES, withMode, type GameMode, type Seconds, type Settings,
+} from "../shared/rules";
 import { KeyboardIcon, LetterIcon, PinIcon } from "./icons";
 
 export const MODE_LABEL: Record<GameMode, string> = { find: "Find it", name: "Name it", letters: "List it" };
@@ -20,8 +22,14 @@ export function continentsLabel(continents: readonly Continent[]): string {
   return continents.length === CONTINENTS.length ? "All continents" : continents.join(", ");
 }
 
-export const settingsLabel = (s: Settings): string =>
-  `${MODE_LABEL[s.mode]}, ${continentsLabel(s.continents)}, ${roundsPlayed(s)} rounds`;
+/** Undefined means no time limit, which only exists when playing alone. */
+const secondsOf = ({ mode, seconds }: Settings, online?: boolean): Seconds | undefined =>
+  seconds ?? (online ? DEFAULT_SECONDS[mode] : undefined);
+
+export function settingsLabel(s: Settings, online?: boolean): string {
+  const seconds = secondsOf(s, online);
+  return `${MODE_LABEL[s.mode]}, ${continentsLabel(s.continents)}, ${roundsPlayed(s)} rounds${seconds ? `, ${seconds} seconds each` : ""}`;
+}
 
 interface Props {
   settings: Settings;
@@ -36,6 +44,7 @@ export function SettingsForm({ settings, onChange, disabled, online }: Props) {
   const id = useId();
   const { mode, continents, rounds } = settings;
   const available = countriesIn(continents).length;
+  const seconds = secondsOf(settings, online);
   const questions = questionsFor(settings).length;
   const all = continents.length === CONTINENTS.length;
 
@@ -45,6 +54,7 @@ export function SettingsForm({ settings, onChange, disabled, online }: Props) {
         <div><dt>Game</dt><dd>{MODE_LABEL[mode]}<small>{describe(mode)}</small></dd></div>
         <div><dt>Continents</dt><dd>{continentsLabel(continents)}</dd></div>
         <div><dt>Rounds</dt><dd>{roundsPlayed(settings)}</dd></div>
+        <div><dt>Time per round</dt><dd>{seconds ? `${seconds} seconds` : "No limit"}</dd></div>
       </dl>
     );
   }
@@ -104,6 +114,18 @@ export function SettingsForm({ settings, onChange, disabled, online }: Props) {
             ? `Only ${questions} ${mode === "letters" ? "letters" : "countries"} here, so you will play ${questions} rounds.`
             : `Each ${mode === "letters" ? "letter" : "country"} comes up once.`}
         </p>
+      </fieldset>
+
+      <fieldset disabled={disabled}>
+        <legend>Time per round</legend>
+        <div className="round-options">
+          {[...(online ? [] : [undefined]), ...TIME_CHOICES[mode]].map((value) => (
+            <label key={value ?? "none"} className="pick">
+              <input type="radio" name={`${id}-seconds`} checked={seconds === value} onChange={() => onChange({ ...settings, seconds: value })} />
+              <span>{value ? <>{value} <abbr title="seconds">s</abbr></> : "No limit"}</span>
+            </label>
+          ))}
+        </div>
       </fieldset>
     </div>
   );

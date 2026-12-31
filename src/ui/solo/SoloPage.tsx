@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Settings } from "../../shared/rules";
+import { preloadWorld } from "../../map/world";
 import { Page } from "../Page";
 import { navigate, up } from "../router";
 import { SettingsForm } from "../SettingsForm";
@@ -10,6 +11,8 @@ export default function SoloPage({ playing }: { playing: boolean }) {
   const [settings, setSettings] = useState(loadSoloSettings);
   const [game, setGame] = useState<{ id: number; settings: Settings } | null>(null);
   const newGame = (chosen: Settings) => setGame((last) => ({ id: (last?.id ?? 0) + 1, settings: chosen }));
+
+  useEffect(preloadWorld, []);
 
   // A reload loses a running solo game: start again from the settings.
   const lost = playing && !game;

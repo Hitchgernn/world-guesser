@@ -41,3 +41,10 @@ export function loadWorld(): Promise<Shape[]> {
     });
   return cached;
 }
+
+/** Loads the shapes before a game needs them, so that its first round starts without a wait. */
+export function preloadWorld(): void {
+  loadWorld().catch(() => {
+    // The map tries again and shows the error.
+  });
+}

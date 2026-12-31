@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { preloadWorld } from "../../map/world";
 import { JoinForm } from "../JoinForm";
 import { Page } from "../Page";
 import { currentPath, navigate, up } from "../router";
@@ -57,6 +58,8 @@ function Room({ code, seat, onFailed }: { code: string; seat: Seat; onFailed: (e
       client.stop(left);
     };
   }, [client, code]);
+
+  useEffect(preloadWorld, []);
 
   const failed = connection === "failed";
   useEffect(() => {

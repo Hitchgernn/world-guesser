@@ -38,8 +38,8 @@ export const saveSound = (level: SoundLevel): void => write(local, "wg:sound", l
 export const loadSoloSettings = (): Settings => parseSettings(read(local, "wg:solo")) ?? DEFAULT_SETTINGS;
 export const saveSoloSettings = (settings: Settings): void => write(local, "wg:solo", settings);
 
-const bestKey = ({ mode, continents, rounds }: Settings) =>
-  `wg:best:${mode}:${[...continents].sort().join("+")}:${rounds}`;
+const bestKey = ({ mode, continents, rounds, seconds }: Settings) =>
+  `wg:best:${mode}:${[...continents].sort().join("+")}:${rounds}${seconds ? `:${seconds}s` : ""}`;
 
 export function loadBest(settings: Settings): number | null {
   const best = read(local, bestKey(settings));

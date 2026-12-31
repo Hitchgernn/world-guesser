@@ -55,7 +55,7 @@ export function EndScreen({ client, view, offline, error, onLeave, onSettings }:
             </li>
           ))}
         </ol>
-        <p className="soft">{settingsLabel(view.settings)}</p>
+        <p className="soft">{settingsLabel(view.settings, true)}</p>
         {error && <p className="field-error" role="alert">{error}</p>}
         <div className="actions">
           {isHost ? (

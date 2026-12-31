@@ -1,4 +1,5 @@
 import { act, cleanup, render } from "@testing-library/react";
+import { useEffect } from "react";
 import { afterEach, beforeEach, vi } from "vitest";
 import type { WorldMapProps } from "../shared/map";
 import App from "./App";
@@ -7,6 +8,7 @@ import App from "./App";
 export const map: { props: WorldMapProps } = { props: { continents: [] } };
 export function FakeMap(props: WorldMapProps) {
   map.props = props;
+  useEffect(() => props.onReady?.(), []);
   return null;
 }
 /** Clicks a country. Fails when the map is view-only. */

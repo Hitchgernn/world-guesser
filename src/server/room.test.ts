@@ -3,9 +3,11 @@ import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { countriesIn, countryName, COUNTRIES } from "../shared/countries";
 import { ROOM_CODE_PATTERN, type ClientMessage, type RoomView, type ServerMessage } from "../shared/protocol";
-import { countriesWith, REVEAL_MS, ROUND_MS } from "../shared/rules";
-import { EMPTY_ROOM_MS, RETURN_MS } from "./game";
+import { countriesWith, REVEAL_MS } from "../shared/rules";
+import { EMPTY_ROOM_MS, MAP_MS, RETURN_MS } from "./game";
 import { IDLE_CHECK_MS, MAX_WAITING_SOCKETS, SILENT_MS, type Room } from "./room";
+
+const ROUND_MS = 30_000;
 
 const ORIGIN = "https://example.com";
 const http = (path: string, init?: RequestInit) => exports.default.fetch(new Request(ORIGIN + path, init));
@@ -206,7 +208,7 @@ describe("a game", () => {
     a.guess(answerFor(a.view));
     await a.until((v) => v.myTurn!.correct);
     expect(a.results).toEqual([{ type: "result", round: 1, result: "correct", guessId: answerFor(a.view) }]);
-    await pass(code, ROUND_MS);
+    await pass(code, ROUND_MS + MAP_MS);
     await b.until((v) => v.phase === "reveal" && v.players[0]!.score === 3);
     for (let n = 2; n <= 10; n++) {
       await pass(code, REVEAL_MS);
@@ -375,7 +377,7 @@ describe("cleanup", () => {
         ctx.storage.kv.get<{ players: { connected: boolean }[] }>("room")!.players.filter((p) => p.connected).length,
       );
     await vi.waitFor(async () => expect(await connected()).toBe(0));
-    await pass(code, ROUND_MS);
+    await pass(code, ROUND_MS + MAP_MS);
     await pass(code, REVEAL_MS);
     expect(await stubOf(code).info()).toEqual({ exists: true, phase: "reveal", playerCount: 2 });
     await pass(code, EMPTY_ROOM_MS);

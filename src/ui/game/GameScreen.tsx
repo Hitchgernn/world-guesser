@@ -68,6 +68,7 @@ export interface GameScreenProps {
   onGuessName: (text: string) => void;
   onSkip: () => void;
   onLeave: () => void;
+  onMapReady?: () => void;
   /** Takes the place of Skip when the turn is over. */
   action?: { label: string; onClick: () => void };
   /** Text in the place of Skip when there is nothing to press. */
@@ -210,7 +211,7 @@ export function GameScreen(props: GameScreenProps) {
           <Map
             continents={useStable(props.continents)} marks={useStable(marks)} owners={useStable(owners)}
             onPick={active && mode === "find" && canGuess ? props.onPick : undefined}
-            focusId={mode === "name" ? promptId : answerId} showNames={!!answerId || !!list?.answers}
+            focusId={mode === "name" ? promptId : answerId} showNames={!!answerId || !!list?.answers} onReady={props.onMapReady}
           />
           <SoundButton />
           <div className="toasts">

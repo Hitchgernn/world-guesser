@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CONTINENTS, COUNTRIES, countriesIn, findCountryByName, normalizeName } from "./countries";
 import {
-  applyGuess, buildDeck, countriesWith, questionsFor, withMode, DEFAULT_SETTINGS, endTurn, leaders, newTurn, parseSettings, rankPlayers, type Settings,
+  applyGuess, buildDeck, countriesWith, questionsFor, roundMs, withMode, DEFAULT_SETTINGS, endTurn, leaders, newTurn, parseSettings, rankPlayers, type Settings,
 } from "./rules";
 
 const find: Settings = { mode: "find", continents: ["Europe"], rounds: 10 };
@@ -111,6 +111,15 @@ describe("letters mode", () => {
       for (const letter of deck) expect(countriesWith(letter, [c]).length, c + letter).toBeGreaterThanOrEqual(2);
     }
     expect(questionsFor({ mode: "letters", continents: [...CONTINENTS] })).not.toContain("X");
+  });
+  it("only allows its own times, and keeps them when the new mode has them too", () => {
+    expect(parseSettings({ ...list, seconds: 90 })).toEqual({ ...list, seconds: 90 });
+    for (const seconds of [10, 45, 0, null, "60"]) expect(parseSettings({ ...list, seconds })).toBeNull();
+    expect(withMode({ ...find, seconds: 60 }, "letters").seconds).toBe(60);
+    expect(withMode({ ...find, seconds: 10 }, "letters")).not.toHaveProperty("seconds");
+    expect(roundMs(find)).toBe(30_000);
+    expect(roundMs({ ...find, seconds: 10 }, true)).toBe(10_000);
+    expect(roundMs(list)).toBe(60_000);
   });
   it("only allows its own numbers of rounds", () => {
     expect(parseSettings(list)).toEqual(list);

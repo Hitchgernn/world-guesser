@@ -13,10 +13,22 @@ export const ROUND_CHOICES: Record<GameMode, readonly RoundCount[]> = {
 };
 const DEFAULT_ROUNDS: Record<GameMode, RoundCount> = { find: 10, name: 10, letters: 5 };
 
+export type Seconds = 10 | 15 | 30 | 60 | 90 | 120;
+export const TIME_CHOICES: Record<GameMode, readonly Seconds[]> = {
+  find: [10, 15, 30, 60],
+  name: [10, 15, 30, 60],
+  letters: [30, 60, 90, 120],
+};
+/** Online rounds always have a time limit, or one player could hold up all others. */
+export const DEFAULT_SECONDS: Record<GameMode, Seconds> = { find: 30, name: 30, letters: 60 };
+const MAX_LETTERS_TIEBREAK_SECONDS = 30;
+
 export interface Settings {
   mode: GameMode;
   continents: Continent[];
   rounds: RoundCount;
+  /** Time for each round. When not set: DEFAULT_SECONDS online, no limit alone. */
+  seconds?: Seconds;
 }
 
 export const DEFAULT_SETTINGS: Settings = { mode: "find", continents: [...CONTINENTS], rounds: 10 };
@@ -25,13 +37,12 @@ export const MAX_TRIES = 3;
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 8;
 export const MAX_NAME_LENGTH = 16;
-export const ROUND_MS = 30_000;
 export const REVEAL_MS = 5_000;
-export const LETTERS_ROUND_MS = 60_000;
 export const LETTERS_REVEAL_MS = 10_000;
-/** Sudden death always takes the short time. */
-export const roundMs = (mode: GameMode, suddenDeath = false): number =>
-  mode === "letters" && !suddenDeath ? LETTERS_ROUND_MS : ROUND_MS;
+/** The length of an online round. */
+export function roundMs({ mode, seconds = DEFAULT_SECONDS[mode] }: Settings, suddenDeath = false): number {
+  return 1000 * (mode === "letters" && suddenDeath ? Math.min(seconds, MAX_LETTERS_TIEBREAK_SECONDS) : seconds);
+}
 export const revealMs = (mode: GameMode): number => (mode === "letters" ? LETTERS_REVEAL_MS : REVEAL_MS);
 /** After this many sudden death rounds, the players still tied share the win. */
 export const MAX_SUDDEN_DEATH_ROUNDS = 5;
@@ -39,21 +50,26 @@ export const MAX_SUDDEN_DEATH_ROUNDS = 5;
 /** Returns clean settings, or null when the input is not valid. */
 export function parseSettings(input: unknown): Settings | null {
   if (typeof input !== "object" || input === null) return null;
-  const { mode, continents, rounds } = input as Record<string, unknown>;
+  const { mode, continents, rounds, seconds } = input as Record<string, unknown>;
   if (mode !== "find" && mode !== "name" && mode !== "letters") return null;
   const count = ROUND_CHOICES[mode].find((r) => r === rounds);
   if (count === undefined) return null;
+  const time = TIME_CHOICES[mode].find((s) => s === seconds);
+  if (seconds !== undefined && time === undefined) return null;
   if (!Array.isArray(continents)) return null;
   const chosen = CONTINENTS.filter((c) => continents.includes(c));
-  return chosen.length > 0 ? { mode, continents: chosen, rounds: count } : null;
+  return chosen.length > 0 ? { mode, continents: chosen, rounds: count, ...(time && { seconds: time }) } : null;
 }
 
-/** Changes the mode, and the rounds too if the new mode does not offer that number. */
-export const withMode = (settings: Settings, mode: GameMode): Settings => ({
-  ...settings,
-  mode,
-  rounds: ROUND_CHOICES[mode].includes(settings.rounds) ? settings.rounds : DEFAULT_ROUNDS[mode],
-});
+/** Changes the mode, and also the rounds and the time if the new mode does not offer them. */
+export function withMode({ seconds, ...settings }: Settings, mode: GameMode): Settings {
+  return {
+    ...settings,
+    mode,
+    rounds: ROUND_CHOICES[mode].includes(settings.rounds) ? settings.rounds : DEFAULT_ROUNDS[mode],
+    ...(seconds && TIME_CHOICES[mode].includes(seconds) && { seconds }),
+  };
+}
 
 export function shuffle<T>(items: readonly T[], random: () => number = Math.random): T[] {
   const out = [...items];

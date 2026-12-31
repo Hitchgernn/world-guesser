@@ -148,6 +148,18 @@ describe("solo game", () => {
     expect(input.value).toBe("");
   });
 
+  it("ends the round when the chosen time is up", () => {
+    vi.useFakeTimers();
+    start({ ...south, seconds: 10 });
+    act(() => void vi.advanceTimersByTime(9_900));
+    expect(screen.getByRole("timer").getAttribute("aria-label")).toBe("1 seconds left");
+    act(() => void vi.advanceTimersByTime(200));
+    expect(screen.queryByRole("timer")).toBeNull();
+    fireEvent.click(button("Next"));
+    expect(roundLabel()).toBe("Round 2/10");
+    expect(screen.getByRole("timer").getAttribute("aria-label")).toBe("10 seconds left");
+  });
+
   it("list mode: finds countries, then shows the missed ones", async () => {
     start({ mode: "letters", continents: ["South America"], rounds: 3 });
     const letter = screen.getByTestId("letter").textContent!;

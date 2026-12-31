@@ -29,6 +29,8 @@ export const EMPTY_ROOM_MS = 10 * 60_000;
 export const RETURN_MS = 5_000;
 /** Players who lost the connection less than this ago still take part in a new game. */
 export const KEEP_SEAT_MS = 60_000;
+/** Extra time in the first round, while browsers draw the map. The countdown does not show it. */
+export const MAP_MS = 2_000;
 export const TOKEN_LENGTH = { min: 16, max: 100 };
 
 export interface Player {
@@ -403,7 +405,7 @@ function startRound(state: RoomState, number: number, answerId: string, playerId
   state.round = {
     number,
     answerId,
-    endsAt: ctx.now + roundMs(state.settings.mode, state.suddenDeath !== null),
+    endsAt: ctx.now + roundMs(state.settings, state.suddenDeath !== null) + (number === 1 ? MAP_MS : 0),
     turns: Object.fromEntries(playerIds.map((id) => [id, newTurn()])),
   };
 }

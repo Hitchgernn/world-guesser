@@ -99,8 +99,13 @@ describe("lobby", () => {
     expect(room.settings.continents).toEqual(["Europe"]);
     fireEvent.click(screen.getByRole("checkbox", { name: "Asia" }));
     expect(room.settings.continents).toEqual(["Asia"]);
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "30 s" }).checked).toBe(true);
+    expect(screen.queryByRole("radio", { name: "No limit" })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "10 s" }));
+    expect(room.settings.seconds).toBe(10);
     fireEvent.click(button("Start game"));
     expect(roundLabel()).toBe("Round 1/10");
+    expect(screen.getByRole("timer").getAttribute("aria-label")).toBe("10 seconds left");
   });
 
   it("shows a guest the settings read-only", async () => {

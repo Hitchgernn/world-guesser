@@ -1,7 +1,7 @@
 import { countryName, findCountryByName } from "../../shared/countries";
 import type { ClaimView, ClientMessage, ErrorCode, PlayerView, RevealView, RoomView, ServerMessage } from "../../shared/protocol";
 import {
-  applyGuess, buildDeck, countriesWith, DEFAULT_SETTINGS, endTurn, leaders, newTurn, REVEAL_MS, ROUND_MS, type Settings, type Turn,
+  applyGuess, buildDeck, countriesWith, DEFAULT_SETTINGS, endTurn, leaders, newTurn, REVEAL_MS, roundMs, type Settings, type Turn,
 } from "../../shared/rules";
 
 /*
@@ -165,7 +165,7 @@ export class FakeRoom {
     this.claims = [];
     this.reveal = null;
     this.phase = "playing";
-    this.endsAt = this.now() + ROUND_MS;
+    this.endsAt = this.now() + roundMs(this.settings);
     for (const p of this.players) p.done = false;
     this.send();
   }
