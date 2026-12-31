@@ -35,6 +35,8 @@ export class FakeRoom {
   readonly tokens: string[] = [];
   pings = 0;
   answerPings = true;
+  /** A dead connection: "in" loses what the player sends, "out" what the room answers. */
+  loses: "in" | "out" | null = null;
   settings: Settings;
   phase: RoomView["phase"] = "lobby";
   players: PlayerView[];
@@ -93,13 +95,14 @@ export class FakeRoom {
     shut?.(code);
   }
   private say(message: ServerMessage): void {
-    this.emit?.(JSON.stringify(message));
+    if (this.loses !== "out") this.emit?.(JSON.stringify(message));
   }
 
   handle(data: string): void {
+    if (this.loses === "in") return;
     if (data === "ping") {
       this.pings++;
-      if (this.answerPings) this.emit?.("pong");
+      if (this.answerPings && !this.loses) this.emit?.("pong");
       return;
     }
     const message = JSON.parse(data) as ClientMessage;

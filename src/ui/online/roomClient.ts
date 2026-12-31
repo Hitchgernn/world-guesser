@@ -7,6 +7,8 @@ export const PING_MS = 25_000;
 const PONG_TIMEOUT_MS = 10_000;
 /** Shorter when there is a reason to doubt the connection. */
 const WAKE_TIMEOUT_MS = 3_000;
+/** A guess without an answer for this long makes the client check the connection. */
+const ANSWER_MS = 2_000;
 const RETRY_MS = [500, 1000, 2000, 4000, 8000];
 
 /** Close codes sent by the server. */
@@ -48,6 +50,8 @@ export function errorText(code: ErrorCode, room: string): string {
   }
 }
 
+type Move = Extract<ClientMessage, { type: "guess" | "skip" }>;
+
 /** Keeps one player connected to one room. A store for useSyncExternalStore. */
 export class RoomClient {
   private snapshot: RoomSnapshot = { connection: "connecting", view: null, feedback: null, error: null };
@@ -58,6 +62,12 @@ export class RoomClient {
   private retryTimer?: ReturnType<typeof setTimeout>;
   private pingTimer?: ReturnType<typeof setInterval>;
   private pongTimer?: ReturnType<typeof setTimeout>;
+  /**
+   * Guesses and skips the server has not answered yet, oldest first. After a reconnect they are sent
+   * again. That is safe when only the answer was lost: the server does not count a guess twice.
+   */
+  private unanswered: { move: Move; resent: boolean }[] = [];
+  private answerTimer?: ReturnType<typeof setTimeout>;
   /** Server time minus performance.now(), which a wrong or changed local clock does not affect. */
   private clockOffset = 0;
 
@@ -89,6 +99,7 @@ export class RoomClient {
     this.socket = socket;
     let opened = false;
     let joinError: ErrorCode | null = null;
+    let joined = false;
 
     socket.onopen = () => {
       opened = true;
@@ -113,6 +124,10 @@ export class RoomClient {
         if (this.snapshot.connection === "open") this.set({ error: errorText(message.code, this.code) });
       } else {
         this.receive(message);
+        if (message.type === "state" && !joined) {
+          joined = true;
+          this.resend();
+        }
       }
     };
     socket.onclose = (event: CloseEvent) => {
@@ -131,6 +146,8 @@ export class RoomClient {
     const { view: before, feedback } = this.snapshot;
     if (message.type === "state") {
       const { view } = message;
+      const open = view.phase === "playing" && view.myTurn?.done === false;
+      this.unanswered = this.unanswered.filter(({ move }) => open && move.round === view.round?.number);
       this.failures = 0;
       this.clockOffset = view.serverNow - performance.now();
       const sameRound = view.round !== null && view.round.number === before?.round?.number;
@@ -146,19 +163,31 @@ export class RoomClient {
       });
       return;
     }
-    if (message.type !== "result" || message.result === "ignored" || message.round !== before?.round?.number) return;
+    if (message.type !== "result") return;
+    // Answers come in the order of the guesses.
+    const next = this.unanswered.findIndex(({ move }) => move.type === "guess" && move.round === message.round);
+    const answered = next < 0 ? undefined : this.unanswered.splice(next, 1)[0];
+    if (message.result === "ignored" || message.round !== before?.round?.number) return;
+    const found = before.myTurn?.found ?? [];
     // The result comes before the state that counts it.
     const wrong = before.myTurn?.wrong ?? [];
-    const counted = message.result === "wrong" && !(message.guessId && wrong.includes(message.guessId)) ? 1 : 0;
+    // The first copy did arrive, only its answer was lost. The player should see that answer.
+    const { guessId } = message;
+    let { result } = message;
+    if (result === "repeat" && answered?.resent && guessId) {
+      if (found.includes(guessId)) result = "correct";
+      else if (wrong.includes(guessId)) result = "wrong";
+    }
+    const counted = result === "wrong" && !(guessId && wrong.includes(guessId)) ? 1 : 0;
     const inLetters = before.round.prompt.mode === "letters";
     const triesLeft = Math.max(0, MAX_TRIES - wrong.length - counted);
     this.set({
       feedback: {
         seq: ++this.seq,
-        result: message.result,
-        countryId: message.guessId,
+        result,
+        countryId: guessId,
         triesLeft,
-        points: message.result !== "correct" ? 0 : inLetters ? (before.myTurn?.found?.length ?? 0) + 1 : triesLeft,
+        points: result !== "correct" ? 0 : inLetters ? new Set([...found, guessId]).size : triesLeft,
       },
     });
   }
@@ -212,7 +241,36 @@ export class RoomClient {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message));
   };
 
+  /** Sends a guess or a skip, and makes sure that it arrives. */
+  readonly play = (move: Move): void => {
+    this.unanswered.push({ move, resent: false });
+    this.send(move);
+    this.expectAnswer();
+  };
+
+  private expectAnswer(): void {
+    this.answerTimer ??= setTimeout(() => {
+      this.answerTimer = undefined;
+      const { socket } = this;
+      if (this.unanswered.length === 0 || !socket) return;
+      clearTimeout(this.pongTimer);
+      this.pongTimer = undefined;
+      this.ping(socket, WAKE_TIMEOUT_MS);
+    }, ANSWER_MS);
+  }
+
+  private resend(): void {
+    if (this.unanswered.length === 0) return;
+    for (const entry of [...this.unanswered]) {
+      entry.resent = true;
+      this.send(entry.move);
+    }
+    this.expectAnswer();
+  }
+
   private dropSocket(): void {
+    clearTimeout(this.answerTimer);
+    this.answerTimer = undefined;
     clearTimeout(this.retryTimer);
     clearInterval(this.pingTimer);
     clearTimeout(this.pongTimer);

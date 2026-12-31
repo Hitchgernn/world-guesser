@@ -24,7 +24,7 @@ export function OnlineGame({ client, view, offline, round, feedback, onLeave }: 
   useLeaveGuard(true, () => setLeaving(true));
 
   const { number } = round;
-  const guess = useCallback((value: string) => client.send({ type: "guess", round: number, value }), [client, number]);
+  const guess = useCallback((value: string) => client.play({ type: "guess", round: number, value }), [client, number]);
 
   const { myTurn, reveal, settings, players } = view;
   const { prompt } = round;
@@ -41,7 +41,7 @@ export function OnlineGame({ client, view, offline, round, feedback, onLeave }: 
       promptName={promptName} promptId={prompt.mode === "name" ? prompt.countryId : undefined}
       list={prompt.mode === "letters" ? { ...prompt, answers: reveal?.answers, claims: round.claims ?? [], you: view.you } : undefined}
       turn={myTurn} answerId={reveal?.countryId ?? undefined} foundId={found?.id} score={me(view)?.score ?? 0} feedback={feedback}
-      canGuess={!offline} onPick={guess} onGuessName={guess} onSkip={() => client.send({ type: "skip", round: number })}
+      canGuess={!offline} onPick={guess} onGuessName={guess} onSkip={() => client.play({ type: "skip", round: number })}
       onLeave={() => setLeaving(true)}
       waitingText={
         reveal ? <NextIn endsAt={reveal.endsAt} now={client.serverNow} /> : myTurn ? "Waiting for others" : "Watching"

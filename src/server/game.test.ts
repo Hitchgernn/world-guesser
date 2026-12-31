@@ -555,6 +555,8 @@ describe("letters mode", () => {
   });
 
   it("gives a country to the first who names it, and shows that to everybody at once", () => {
+    // Not a random letter: with only two countries the round would end early.
+    state.round!.answerId = "S";
     expect(state.round!.endsAt).toBe(now + LETTERS_ROUND_MS + MAP_MS);
     const [first, second] = names() as [string, string];
     expect(guess("a", first).result).toMatchObject({ result: "correct" });

@@ -287,6 +287,75 @@ describe("connection", () => {
     expect(map.props.onPick).toBeTruthy();
   });
 
+  describe("a lost answer", () => {
+    const list: Settings = { mode: "letters", continents: ["Asia"], rounds: 3 };
+    const write = (text: string) => {
+      fireEvent.change(screen.getByRole("textbox"), { target: { value: text } });
+      fireEvent.submit(screen.getByRole("textbox"));
+    };
+    /** The connection dies, the player acts, and the client notices and reconnects. */
+    async function lose(options: FakeRoomOptions, way: "in" | "out", act1: () => void, meanwhile = (_: FakeRoom) => {}) {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const { room, play } = await enter(options);
+      play(() => room.start());
+      await act(() => vi.advanceTimersByTimeAsync(SKIP_GUARD_MS + 50));
+      room.loses = way;
+      act1();
+      await act(() => vi.advanceTimersByTimeAsync(4_900));
+      expect(screen.queryByText("Reconnecting...")).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(screen.getByText("Reconnecting...")).toBeTruthy();
+      room.loses = null;
+      meanwhile(room);
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(room.tokens).toHaveLength(2);
+      return room;
+    }
+
+    it("is sent again, in order", async () => {
+      const room = await lose({ settings: list, deck: ["T"] }, "in", () => {
+        write("Thailand");
+        write("Taiwan");
+      });
+      expect(room.received.flatMap((m) => (m.type === "guess" ? [m.value] : []))).toEqual(["Thailand", "Taiwan"]);
+      expect(screen.getByText("Taiwan! 2 found")).toBeTruthy();
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(room.received.filter((m) => m.type === "guess")).toHaveLength(2);
+    });
+
+    it("comes too late when another player was faster", async () => {
+      await lose({ settings: list, deck: ["T"] }, "in", () => write("Thailand"), (room) => room.otherClaims("p1", "THA"));
+      expect(screen.getByText("Thailand already taken by Ben")).toBeTruthy();
+    });
+
+    it("counts once when only the reply was lost", async () => {
+      const room = await lose({ settings: list, deck: ["T"] }, "out", () => write("Thailand"));
+      expect(room.received.filter((m) => m.type === "guess")).toHaveLength(2);
+      expect(screen.getByText("Thailand! 1 found")).toBeTruthy();
+      expect(room.view().round!.claims).toHaveLength(1);
+    });
+
+    it("does not cost a second try", async () => {
+      await lose({ deck: ["FRA"] }, "out", () => pick("ESP"));
+      expect(screen.getByText("That's Spain. 2 tries left")).toBeTruthy();
+    });
+
+    it("also works for Done", async () => {
+      const room = await lose({ settings: list, deck: ["T"] }, "in", () => fireEvent.click(button("Done")));
+      expect(room.received.some((m) => m.type === "skip")).toBe(true);
+      expect(screen.getByText("Waiting for others")).toBeTruthy();
+    });
+
+    it("is not sent in a later round", async () => {
+      const room = await lose({ settings: list, deck: ["T", "I"] }, "in", () => write("Thailand"), (r) => {
+        r.timeUp();
+        r.next();
+      });
+      expect(roundLabel()).toBe("Round 2/2");
+      expect(room.received.some((m) => m.type === "guess")).toBe(false);
+    });
+  });
+
   it("rejoins by itself after a reload", async () => {
     const { room, app, seat } = await enter();
     app.unmount();
